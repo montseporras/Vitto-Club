@@ -333,3 +333,6 @@ logo y los mensajes automáticos").
 - Cliente → Misiones, "Meses anteriores": las Vencidas, las Reclamadas y las Completadas sin recompensa.
 - Estadísticas → Puntos, mes en curso: la variación se compara contra los **mismos días** del mes anterior
   (S5-52); en el prototipo es un dato de ejemplo.
+
+Desde el 20/11 la referencia de la vista del Cliente, del paginado y de las propuestas fijas es la app en
+`develop` (S5-59 a S5-61), no el prototipo. D-37 sigue abierto.

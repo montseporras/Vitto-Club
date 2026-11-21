@@ -17,6 +17,8 @@
 > Sprint 5 porque no quedaron hechos antes (decisión S5-6): **FOTO-PERFIL**, **NIV-BEN** (beneficios de los
 > niveles), **CTA-CLI** (cuentas de clientes, RF-08), **CI** (integración continua) y el **ARRASTRE-S4**.
 >
+> **Versión 4 (21/11/2026).** Registra lo que se construyó en develop y no estaba en la v3, a pedido de Deni (S5-59 a S5-63): las propuestas fijas del local en el Inicio del Cliente, el paginado de 6 filas, el rediseño de la vista del Cliente con Ayuda y contacto por WhatsApp (US-60 y US-61), las mejoras transversales de experiencia de uso y el seed de datos de demo. No cambia ninguna ruta ni respuesta.
+>
 > **Versión 3 (12/11/2026, tarde).** Suma los cambios del prototipo que pidió Deni después de la v2 (S5-51 a
 > S5-58):
 > - **Estadísticas** rediseñadas: pestañas a lo ancho con un total cada una; Clientes sin gráficos y con la
@@ -314,7 +316,7 @@ por consumos" (RF-028 y Glosario del Plan de Proyecto, S5-9).
 | `q` | Parte del nombre, sin mayúsculas ni tildes (máx. 80) |
 | `phase` | `RUNNING` · `UPCOMING` · `FINISHED` · sin valor = todas las no dadas de baja |
 | `order` | `RECENT` (por defecto) · `OLDEST`: por `createdAt` descendente o ascendente (S5-45). Otro valor → `400` |
-| `page` / `limit` | 1 / 10, máximo 100. La pantalla manda en `limit` las filas que entran en su alto (S5-57) |
+| `page` / `limit` | 1 / 10, máximo 100. La pantalla usa limit=6 (S5-60) |
 
 Respuesta `{ items: Mission[], total, page, limit }`.
 
@@ -670,7 +672,7 @@ RF-013: "definir promociones especiales aplicables al programa (por ejemplo, vin
 viernes o a la merienda buffet de los domingos)". RF-052: "enviar notificaciones de promociones".
 
 **Una promoción es un correo informativo** (S5-16): **no cambia los puntos** de ningún consumo. **No se guarda
-como catálogo** (S5-36): no hay listado de promociones, ni edición, ni baja, ni tarjeta para el Cliente. Cada vez
+como catálogo** (S5-36): no hay listado de promociones, ni edición, ni baja, ni tarjeta para el Cliente (las propuestas fijas del Inicio son contenido del frontend, S5-59). Cada vez
 que el Administrador quiere comunicar una promoción, escribe el asunto y el mensaje **desde cero** (S5-37), elige
 **a quién** va (todos los clientes activos o los de un nivel) y **cuándo** sale (ahora o en una fecha y hora,
 S5-39). Lo único que queda guardado es el **envío** (para poder programarlo) y, cuando sale, cada correo en el
@@ -1050,7 +1052,7 @@ nuevas.
 |---|---|
 | Menú de Administración | "Misiones" y "Estadísticas y reportes" dejan de estar deshabilitados |
 | Configuración | "Notificaciones" deja de estar deshabilitada (mensajes, promociones e historial). **No hay opción "Promociones"** (S5-36). En "Puntos", la tarjeta "Clientes frecuentes" y el campo "Beneficio" en Niveles; las tarjetas de Puntos son **compactas**: menos aire entre el contenido, el botón y los bordes (S5-41) |
-| Vista del Cliente | Pestaña "Misiones" habilitada; tarjeta Misiones en Inicio (**sin tarjeta de Promociones**, S5-36); beneficio del nivel; foto en el encabezado y en Mi perfil |
+| Vista del Cliente | Pestaña "Misiones" habilitada; tarjeta Misiones en Inicio (sin promociones del sistema, S5-36; con las propuestas fijas del local, S5-59). Navegación, perfil, ayuda y WhatsApp: S5-61; beneficio del nivel; foto en el encabezado y en Mi perfil |
 | Encabezado del Administrador | **Sin botón "Volver"** (S5-41). Todos los modales tienen su cruz para cerrar |
 | Recompensas (Administrador) | Filtro **Orden**: Más recientes (por defecto) · Más antiguas (S5-45) |
 | Cliente → Mis canjes | Filtro Fecha: Cualquiera · Hoy · Últimos 7 días · Este mes · **Elegir fechas** (calendario de inicio y fin, como Consumos; S5-41) |
@@ -1063,7 +1065,7 @@ nuevas.
 | Movimientos (todas las vistas) | Tipos `MISSION_REWARD` y `BIRTHDAY_BONUS` |
 | `GET /movimientos-de-puntos` | Se elimina (S5-13) |
 | **Todas las pantallas del Administrador** (S5-56) | Mismo **recuadro**, **título** y **tabla** que Auditoría: recuadro blanco con borde `#f0d9c4`, radio 18 px y 22 px de margen interno; título de 20 px, en negrita y marrón `#5a2a14`; encabezado de tabla de 13 px y filas de 14 px. El recuadro llega **hasta abajo de la pantalla**, con el mismo espacio abajo que arriba. Recompensas, Canjes, Misiones, Clientes, Estadísticas, Auditoría y Consumos |
-| **Listados con paginado** (S5-57) | Recompensas, Canjes, Misiones, Consumos y Auditoría: la cantidad de filas por página es **la que entra en el alto de la pantalla** (mínimo 3), y "Mostrando…", Anterior y Siguiente quedan **siempre a la vista**, abajo del recuadro. La pantalla manda esa cantidad en `limit`; el backend no cambia. Se recalcula al cambiar el tamaño de la ventana |
+| **Listados con paginado** (S5-57) | Recompensas, Canjes, Misiones, Clientes, Consumos, Auditoría, historial de Notificaciones y movimientos de la ficha: 6 filas por página, con «Mostrando a–b de N», Anterior y Siguiente. La pantalla manda limit=6; el backend no cambia (S5-60). |
 
 Lo que de esta tabla cambia pantallas de **sprints anteriores** (Clientes, Auditoría, Consumos, Recompensas y
 Canjes) está detallado, con lo que reemplaza de los contratos y las historias del Sprint 3 y del Sprint 4, en
@@ -1254,7 +1256,7 @@ Vale para **todo el sistema** (Sprints 1 a 5).
 | **Fechas de salida** | ISO 8601 en UTC. Fechas sin hora en `YYYY-MM-DD`. Horas sin fecha en `HH:mm`. La pantalla muestra `dd/mm/aaaa hh:mm` en hora de Argentina |
 | **Montos** | Número JSON con hasta 2 decimales. Sin código de moneda |
 | **Puntos** | Siempre enteros. Con signo en los movimientos |
-| **Paginación** | `page` (≥ 1, por defecto 1) y `limit` (1–100; por defecto 20, o el que diga cada endpoint). Respuesta `{ items, total, page, limit }`. Las pantallas del Administrador mandan en `limit` las filas que entran en su alto (S5-57) |
+| **Paginación** | `page` (≥ 1, por defecto 1) y `limit` (1–100; por defecto 20, o el que diga cada endpoint). Respuesta `{ items, total, page, limit }`. Las pantallas del Administrador mandan limit=6 (S5-60) |
 | **Orden de las rutas** | `/customers/me/…` antes que `/customers/:id/…`; las palabras fijas (`/recompensas/disponibles`) antes que `/:id` |
 | **Transacciones** | Todo lo que escribe va en la transacción ambiente (`PrismaTransactionRunner`), con la auditoría y los eventos de dominio. Los correos, las subidas a Cloudinary y los PDF van **fuera** |
 | **Bloqueos** | `customer_points` en todo lo que mueve puntos. Al usar un canje: recompensa → canje → saldo. Al confirmar un canje: la recompensa. Al reclamar una misión: asignación → saldo |
@@ -1419,6 +1421,9 @@ cliente no tiene cuenta.", "La recompensa no tiene foto.", "No tenés foto de pe
 | 20 | Paginado de Recompensas, Canjes, Misiones, Consumos y Auditoría | Fijo (8 o 10) y "Siguiente" debajo de la tabla, a veces fuera de la pantalla | Las filas que entran en la pantalla; "Siguiente" siempre a la vista (S5-57) |
 | 21 | `GET /estadisticas/clientes` | `last6Months` con `withConsumptions` | `last6Months` con `newFrequent` (S5-53) |
 | 22 | `GET /estadisticas/puntos` | Solo el mes | + `previousMonth` (S5-51, S5-52) |
+| 23 | Vista del Cliente | Pestañas del Sprint 4 y perfil en una pantalla | Cuatro secciones, perfil dividido, Ayuda y WhatsApp (S5-61) |
+| 24 | Experiencia general |  | Cambios sin guardar, deshacer, validación en vivo, carga y despedida (S5-62) |
+| 25 | Backend |  | npm run seed:demo (S5-63) |
 
 ---
 
@@ -1523,8 +1528,13 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 | S5-54 | Paleta de las estadísticas | La de la marca (marrón, marrón oscuro, rojizo, turquesa, mostaza, coral, durazno y topo). **Reemplaza la paleta pastel de S5-46**; la letra no cambia | Deni, 12/11 |
 | S5-55 | Tarjetas de Clientes | Arriba "Clientes activos", "Clientes nuevos" y "Frecuentes"; debajo del número, "Base vigente", "Adquisición" y "Fidelidad" | Deni, 12/11 |
 | S5-56 | Pantallas del Administrador | Todas con el **recuadro, el título, la letra y la tabla de Auditoría**, y el recuadro **hasta abajo de la pantalla** con el mismo espacio arriba y abajo | Deni, 12/11 |
-| S5-57 | Paginado | Recompensas, Canjes, Misiones, Consumos y Auditoría muestran **las filas que entran en la pantalla**, con "Siguiente" siempre a la vista (sin bajar) | Deni, 12/11 |
+| S5-57 | Paginado | Recompensas, Canjes, Misiones, Consumos y Auditoría muestran **las filas que entran en la pantalla**, con "Siguiente" siempre a la vista (sin bajar), Reemplazada por S5-60. | Deni, 12/11 |
 | S5-58 | Notas del prototipo | Salen de abajo de cada pantalla y van al **menú lateral**, plegadas (solo prototipo) | Deni, 12/11 |
+| S5-59 | Propuestas fijas del local (D-2) | El Inicio del Cliente muestra en un carrusel las dos propuestas fijas del local (pizza libre de los viernes y merienda buffet de los domingos), con su detalle en /mi-cuenta/promos/:slug. Son contenido fijo del frontend (lib/promotions.ts), no promociones del sistema: no tienen endpoint ni se configuran. No contradice S5-36 | Deni, 21/11 |
+| S5-60 | Paginado (D-3) | Reemplaza a S5-57: los listados del Administrador muestran 6 filas por página, con "Mostrando a–b de N", Anterior y Siguiente. La pantalla manda limit=6. Se quita useRowsThatFit | Deni, 21/11 |
+| S5-61 | Vista del Cliente V2 (US-60, US-61) | Cuatro secciones (Inicio, Mis canjes, Recompensas, Mi perfil), barra abajo en celular y arriba desde tablet; Mi perfil dividido en Mis datos, Mi nivel, Notificaciones (informativa, sin endpoint) y Ayuda; botón "Consultas y reservas" a WhatsApp con el nombre del cliente; historial con pestañas Consumos y Canjes; detalle de recompensa con "Canjear recompensa". Usa los endpoints existentes | Deni, 21/11 |
+| S5-62 | Experiencia general (TEC-07) | Aviso "Tenés cambios sin guardar" al cerrar un formulario modificado; eliminar con deshacer (envío diferido de 5 s) en Recompensas y Clientes; menú de tres puntos; requisitos de contraseña visibles; fecha de nacimiento en tres campos; validación mientras se escribe; Escape en todos los modales; pantalla de carga al iniciar sesión y de despedida al cerrarla; diseño responsivo de toda la app | Deni, 21/11 |
+| S5-63 | Datos de demo (TEC-08) | npm run seed:demo carga clientes, consumos y movimientos con fechas pasadas, aplicando las reglas de puntos, en una sola transacción. Solo para la presentación: no corre en producción | Deni, 21/11 |
 
 ### 8.4 Implementación sugerida
 
@@ -1601,6 +1611,8 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 | — | CI: integración continua (S5-30) | — | — | `.github/workflows/ci.yml` |
 | — | ARRASTRE-S4 | — | Ver `CIERRE_SPRINT_4.md` §4 | — |
 | — | Ajustes de pantallas del Administrador (S5-56, S5-57) | — | Ninguno (`limit` ya existe) | Ver `AJUSTES_PANTALLAS_SPRINTS_ANTERIORES.md` |
+| US-60 | Consultar información del programa y contactar al restaurante | RF-066 | Ninguno (/customers/me para el nombre y el correo) | Mi perfil → Ayuda y Notificaciones; botón "Consultas y reservas"; carrusel del Inicio |
+| US-61 | Navegar la aplicación del Cliente | RF-017 (RNF-3) | Los existentes | Inicio, Mis canjes, Recompensas, Mi perfil, Historial |
 
 ---
 
@@ -1621,3 +1633,4 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 | PD-26 | RF-013 / US-15: las promociones no se guardan; se escriben y se envían (ahora o programadas, a todos o a un nivel) (S5-36, S5-39) | Plan de Proyecto, Seguimiento, Definición del Producto |
 | PD-27 | Reenvío manual de correos fallidos (S5-38) y estadísticas por mes con subidas de nivel (S5-42, S5-47), conversión de los nuevos y variación contra el mes anterior (S5-51, S5-53) | Seguimiento (Story Map, US-47 a US-55) |
 | PD-28 | ✅ **Decidida** (Deni, 12/11): el mes en curso se compara contra los **mismos días** del mes anterior (S5-52) | Este contrato (§3.9.3) y `HISTORIAS_SPRINT_5.md` (CA-53.1) |
+| PD-29 | Qué cambiar en la documentación" (RF-066, US-60, US-61, TEC-07 a TEC-11, Resultado del Sprint 5).  | Aplicar en el Plan, el Seguimiento, la Definición del Producto y el Estudio Inicial los cambios del documento "Sprint 5"  |
