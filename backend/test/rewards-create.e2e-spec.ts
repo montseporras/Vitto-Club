@@ -314,17 +314,17 @@ describe('Crear y listar recompensas (e2e)', () => {
       return { cafe, licuado, pizza, cafeConLeche };
     }
 
-    it('todas menos las dadas de baja, por última modificación, con la forma del Reward', async () => {
+    it('todas menos las dadas de baja, por fecha de alta (S5-45), con la forma del Reward', async () => {
       const { cafe, licuado, pizza, cafeConLeche } = await seedRewards();
 
       const res = await list().expect(200);
 
       expect(res.body).toMatchObject({ total: 4, page: 1, limit: 20 });
       expect(res.body.items.map((item: { id: number }) => item.id)).toEqual([
-        licuado.id,
-        pizza.id,
-        cafe.id,
         cafeConLeche.id,
+        pizza.id,
+        licuado.id,
+        cafe.id,
       ]);
       expect(res.body.items[1]).toEqual({
         id: pizza.id,
@@ -349,7 +349,7 @@ describe('Crear y listar recompensas (e2e)', () => {
       const res = await list({ q: 'cafe' }).expect(200);
 
       expect(res.body.total).toBe(2);
-      expect(res.body.items.map((item: { id: number }) => item.id)).toEqual([cafe.id, cafeConLeche.id]);
+      expect(res.body.items.map((item: { id: number }) => item.id)).toEqual([cafeConLeche.id, cafe.id]);
       expect((await list({ q: 'LECHÉ' }).expect(200)).body.items.map((item: { id: number }) => item.id)).toEqual([
         cafeConLeche.id,
       ]);
@@ -361,7 +361,7 @@ describe('Crear y listar recompensas (e2e)', () => {
     });
 
     it.each([
-      ['ACTIVE', ['Café + medialuna', 'CAFÉ CON LECHE']],
+      ['ACTIVE', ['CAFÉ CON LECHE', 'Café + medialuna']],
       ['DISABLED', ['Pizza libre viernes']],
       ['INACTIVE', ['Licuado de estación']],
     ])('status=%s', async (status, names) => {
