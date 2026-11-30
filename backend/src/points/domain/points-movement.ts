@@ -36,6 +36,8 @@ export type PointsMovementRecord = {
   lot: { id: number; accreditedAt: Date; expiresAt: Date; status: PointsLotStatus } | null;
   // Solo REDEMPTION: snapshot del nombre de la recompensa guardado en el canje
   redemption: { rewardName: string } | null;
+  // Solo MISSION_REWARD: nombre de la misión de la asignación reclamada
+  mission: { name: string } | null;
   // null = Sistema (procesos automáticos)
   performedByAccountId: number | null;
   performedByName: string;
@@ -74,9 +76,9 @@ function toArgentinaDisplayDate(date: Date): string {
 }
 
 // Lo único que necesita describeMovement: así también lo usa la respuesta del ajuste (US-24).
-// `redemption` es opcional porque solo lo necesita REDEMPTION.
+// `redemption` y `mission` son opcionales: solo los necesitan REDEMPTION y MISSION_REWARD.
 type DescribableMovement = Pick<PointsMovementRecord, 'id' | 'type' | 'consumptionId' | 'reason' | 'lot'> &
-  Partial<Pick<PointsMovementRecord, 'redemption'>>;
+  Partial<Pick<PointsMovementRecord, 'redemption' | 'mission'>>;
 
 function requireConsumptionId(record: DescribableMovement): number {
   if (record.consumptionId === null) {
@@ -108,9 +110,11 @@ export function describeMovement(record: DescribableMovement): string {
       }
       return `Canje: ${record.redemption.rewardName}`;
     case 'MISSION_REWARD':
-      // Contrato S5 §2.7: "Recompensa de misión: {misión}". El nombre de la misión se lee con un join
-      // que arma US-31 junto con el reclamo; BASE-5 solo agrega el tipo. Hasta entonces no hay filas.
-      throw new Error(`Points movement ${record.id} of type MISSION_REWARD has no mission (US-31 completes it)`);
+      // Contrato S5 §2.7. El nombre se lee con un join desde la asignación (customer_missions)
+      if (!record.mission) {
+        throw new Error(`Points movement ${record.id} of type MISSION_REWARD has no mission`);
+      }
+      return `Recompensa de misión: ${record.mission.name}`;
     case 'BIRTHDAY_BONUS':
       // Contrato S5 §2.7 (vista del personal). La del Cliente ("Te regalamos {n} pts por tu cumpleaños")
       // la arma US-48.

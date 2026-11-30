@@ -187,6 +187,30 @@ describe('Reclamar la recompensa de una misión (e2e)', () => {
     prisma.pointsMovement.findMany({ where: { customerId, type: 'MISSION_REWARD' } });
 
   describe('CA-31.1 y CA-31.2: reclamar', () => {
+    it('después de reclamar, el Cliente y el personal listan el movimiento (S5 §2.7)', async () => {
+      const customer = await seedCustomer({ balance: 100 });
+      const { mission, assignment } = await seedAssignment(customer.id, 'COMPLETED');
+      await claim(assignment.id, customer.id).expect(200);
+
+      const expected = { type: 'MISSION_REWARD', points: 50, description: `Recompensa de misión: ${mission.name}` };
+
+      const mine = await request(app.getHttpServer())
+        .get('/api/customers/me/movimientos')
+        .set(customerHeaders(customer.id))
+        .expect(200);
+      expect(mine.body.items[0]).toMatchObject(expected);
+
+      const staffList = await request(app.getHttpServer())
+        .get(`/api/customers/${customer.id}/movimientos`)
+        .set({
+          'x-test-auth-role': 'ADMIN',
+          'x-test-account-id': String(staff.ADMIN.accountId),
+          'x-test-employee-id': String(staff.ADMIN.employeeId),
+        })
+        .expect(200);
+      expect(staffList.body.items[0]).toMatchObject(expected);
+    });
+
     it('Completada con 50 pts → 200, Reclamada, movimiento +50, lote nuevo y saldo; lifetimePoints igual', async () => {
       const customer = await seedCustomer({ balance: 100, lifetimePoints: 200 });
       const { mission, assignment } = await seedAssignment(customer.id, 'COMPLETED');
