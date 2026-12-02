@@ -8,6 +8,12 @@
 > **Qué se probó con cuentas reales (02/12):** Cloudinary (20 de 20 comprobaciones) y Resend (el correo llega y se ve bien en Gmail),
 > este último con el remitente de prueba `onboarding@resend.dev`. Detalle en `faltante-base-5.md`, ítem B-1.
 
+> **Antes de P-1 y P-2: confirmar que el backend esté desplegado.** Los documentos del repo (`estado-actual.md`, "Despliegue en Vercel,
+> Render y Neon", y `deuda-tecnica.md`) dicen que el despliegue **todavía no estaba creado**: no hay `vercel.json` ni configuración de
+> despliegue en el repo. Si el backend aún no está publicado en Render, **no hay nada a qué cargarle variables**: P-1 y P-2 se hacen al crear
+> el servicio (en Render, **New → Web Service**, el formulario trae la sección **Environment Variables**), junto con las del resto del backend
+> (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, etc.; ver `backend/.env.example`). Quien sepa si existe el servicio debe aclararlo acá.
+
 ## Resumen
 
 | # | Qué hay que hacer | Quién | Bloquea | Estado |
