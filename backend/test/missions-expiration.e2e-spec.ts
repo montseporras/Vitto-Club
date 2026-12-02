@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { AuditService } from '../src/audit/application/audit.service.js';
 import type { AuditEntryInput } from '../src/audit/domain/audit-entry.js';
 import { MissionsExpirationService } from '../src/missions/application/missions-expiration.service.js';
+import { BackgroundTasks } from '../src/notifications/application/background-tasks.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { AccessTokenIssuer } from '../src/auth/domain/port/access-token-issuer.js';
 import type { AuthRole } from '../src/auth/domain/auth-role.js';
@@ -110,6 +111,9 @@ describe('Vencer y reiniciar misiones (e2e)', () => {
   });
 
   async function cleanDatabase() {
+    // US-50: el correo de misión se registra en segundo plano después de responder POST /consumos; hay que esperarlo
+    // antes de limpiar, o su fila llega tarde y choca con el borrado de los clientes
+    await app.get(BackgroundTasks).idle();
     await deleteNotifications(prisma);
     await deletePointsMovements(prisma);
     await prisma.redemption.deleteMany();
