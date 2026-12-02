@@ -26,6 +26,10 @@ export type RewardProps = {
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
+  // US-34 (§3.5.2): la foto en Cloudinary, con entrega pública; photoUrl es su secure_url. Sin ellas
+  // (undefined o null), la recompensa no tiene foto
+  photoPublicId?: string | null;
+  photoUrl?: string | null;
 };
 
 export class Reward {
@@ -92,6 +96,16 @@ export class Reward {
 
   getDeletedAt(): Date | null {
     return this.props.deletedAt;
+  }
+
+  // US-34 (§3.5.2): null si no tiene foto
+  getPhotoUrl(): string | null {
+    return this.props.photoUrl ?? null;
+  }
+
+  // US-34: el id de la imagen en Cloudinary, para borrarla al reemplazarla o quitarla
+  getPhotoPublicId(): string | null {
+    return this.props.photoPublicId ?? null;
   }
 
   // US-37 (§3.4, §2.1): solo el Sistema la deshabilita, desde ACTIVE (sin stock o vencida). Una

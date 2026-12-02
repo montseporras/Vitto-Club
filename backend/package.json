@@ -20,6 +20,8 @@
     "points:expire": "nest build && node dist/expire-points",
     "rewards:expire": "nest build && node dist/expire-rewards",
     "redemptions:expire": "nest build && node dist/expire-redemptions",
+    "promotions:send": "nest build && node dist/send-promotions",
+    "notifications:send": "nest build && node dist/send-notifications",
     "missions:expire": "nest build && node dist/expire-missions",
     "seed:demo": "nest build && node dist/seed-demo",
     "lint": "oxlint src/ test/",

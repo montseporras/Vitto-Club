@@ -17,6 +17,12 @@ process.env.POINTS_EXPIRATION_CRON_ENABLED = 'false';
 process.env.REWARDS_EXPIRATION_CRON_ENABLED = 'false';
 process.env.REDEMPTIONS_EXPIRATION_CRON_ENABLED = 'false';
 
+// US-15, US-47 y US-48: los procesos de las promociones programadas (cada minuto) y de los avisos diarios (09:00) no
+// corren durante los e2e; los tests llaman a los servicios directamente. Mismo motivo: ConfigModule no pisa lo ya
+// definido.
+process.env.PROMOTIONS_CRON_ENABLED = 'false';
+process.env.NOTIFICATIONS_CRON_ENABLED = 'false';
+
 // US-32: lo mismo para el fin de mes de las misiones; los tests llaman al servicio directamente.
 process.env.MISSIONS_EXPIRATION_CRON_ENABLED = 'false';
 

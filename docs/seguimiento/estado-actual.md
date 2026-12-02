@@ -18,10 +18,10 @@
 | `consumptions` | 3 | Vista previa, registro, anulación y consultas. Audita `CONSUMPTION_REGISTERED` y `CONSUMPTION_VOIDED` |
 | `points` | 3, 4 y 5 | Lotes, movimientos, saldo, nivel, ajustes, vencimiento diario (US-25), `canjear` (BASE-4) y `acreditarBonificacion` (BASE-5: puntos de regalo que no suman al nivel). `GET /movimientos-de-puntos` se eliminó (S5-13) |
 | `audit` | 3 | `AuditService` y `GET /auditoria`, `GET /auditoria/actores` |
-| `rewards` | 4 | US-34 a US-39: crear, editar, activar/desactivar, eliminar, disponibilidad automática y proceso diario de vencidas |
+| `rewards` | 4 y 5 | US-34 a US-39: crear, editar, activar/desactivar, eliminar, disponibilidad automática y proceso diario de vencidas. **Sprint 5 (US-34):** foto de la recompensa (`PUT` y `DELETE /recompensas/:id/foto`) con `photoUrl` en todas las respuestas |
 | `redemptions` | 4 | US-40 a US-45: confirmar, usar, rechazar, cancelar, vencer (al leer y cada 5 minutos) y consultar; catálogo del Cliente |
-| `images` | 5 (BASE-5) | Módulo técnico sin dominio: puerto `ImageStorage` con adaptador de Cloudinary y adaptador falso, validación por contenido y URL firmada. Todavía nadie lo usa (lo usarán US-34 y FOTO-PERFIL) |
-| `notifications` | 5 (BASE-5) | **Esqueleto:** repositorios sin operaciones y el puerto `EmailSender` (Resend o log). Sin endpoints ni procesos todavía (US-14, US-15 y US-47 a US-50) |
+| `images` | 5 (BASE-5) | Módulo técnico sin dominio: puerto `ImageStorage` con adaptador de Cloudinary y adaptador falso, validación por contenido y URL firmada. Lo usa `rewards` para la foto de la recompensa (US-34); lo usará FOTO-PERFIL |
+| `notifications` | 5 (BASE-5 y US-14) | Mensajes automáticos y puntos de cumpleaños (`/configuracion/mensajes`), envío común (`enviar`), reenvío e historial (`/notificaciones`), con el puerto `EmailSender` (Resend o log) y el logo fijo adjunto en cada correo. Promociones (US-15 y US-49), proceso diario de puntos por vencer y cumpleaños (US-47 y US-48) y aviso de misiones (US-50, atiende `mission.completed`) |
 | `missions` | 5 (BASE-5) | **Esqueleto:** repositorios sin operaciones. Sin endpoints ni procesos todavía (US-28 a US-33) |
 | `statistics` | 5 (BASE-5) | **Esqueleto:** repositorio sin operaciones. Sin endpoints todavía (US-51 a US-55) |
 | `shared`, `prisma`, `health` | — | Eventos, seguridad, hora de Argentina; transacción ambiente; health check |
@@ -92,7 +92,7 @@ Proyecto v1.7** y la **Definición del Producto v1.4** (los tres fuera del repo)
 | RF-029 / US-27 | "Consultar los niveles… su puntaje mínimo **y sus beneficios asociados**". El caso CP-US27-02 de la Definición del Producto carga "Beneficios: Postre gratis" | No hay beneficios en la base ni en la pantalla | Pasa al Sprint 5 (decisión de Deni, 09/11). El contrato S3 §3.7 los había dejado "pendientes de definir". **Hecho el 14/11 (NIV-BEN), backend y frontend; falta el recorrido manual con la app abierta** |
 | RF-08 / US-08 | "Visualizar la cuenta de acceso de un usuario, **cualquiera sea su rol**" | `/usuarios` muestra solo cuentas de empleados | Pasa al Sprint 5 (decisión de Deni, 09/11: el Administrador tiene que ver también las cuentas de los clientes) |
 | RF-017 / US-19 | Consultar "misiones vigentes con su progreso" | No existe (misiones son del Sprint 5) | Se completa con US-33 |
-| RF-038 / US-34 | Recompensa con imagen | Sin foto (S4-17) | El Story Map la pasa al Sprint 5 ("US-34 — Imagen de la recompensa") |
+| RF-038 / US-34 | Recompensa con imagen | Sin foto (S4-17) | El Story Map la pasa al Sprint 5 ("US-34 — Imagen de la recompensa"). **Hecho el 02/12 (backend; el frontend llegó con el PR #42)** |
 
 Todo lo demás de RF-01 a RF-011, RF-014 a RF-028, RF-030, RF-039 a RF-049 y RF-059 a RF-065 está en el código.
 

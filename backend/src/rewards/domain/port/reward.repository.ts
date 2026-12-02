@@ -20,6 +20,9 @@ export type RewardListFilters = {
   limit: number;
 };
 
+// US-34: lo que se guarda de la foto en la base (la imagen vive en Cloudinary)
+export type RewardPhoto = { publicId: string; url: string };
+
 // Cada recompensa con sus canjes CONFIRMED vigentes en este momento (§3.1, confirmedCount)
 export type RewardListItem = { reward: Reward; confirmedCount: number };
 
@@ -48,6 +51,9 @@ export abstract class RewardRepository {
 
   // US-35: guarda los datos editados y el estado que resultó; actualiza updatedAt
   abstract update(id: number, state: RewardEditableState): Promise<Reward>;
+
+  // US-34 (§3.5.2): guarda la foto (o la quita con null); actualiza updatedAt
+  abstract updatePhoto(id: number, photo: RewardPhoto | null): Promise<Reward>;
 
   // US-36: cambia solo el estado y el motivo; actualiza updatedAt
   abstract updateStatus(id: number, state: RewardStatusState): Promise<Reward>;

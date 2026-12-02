@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
+import { ImagesModule } from '../images/images.module.js';
 import { RewardsAvailabilityService } from './application/rewards-availability.service.js';
 import { RewardsService } from './application/rewards.service.js';
 import { RewardRepository } from './domain/port/reward.repository.js';
@@ -18,7 +19,8 @@ import { PrismaTransactionRunner } from '../prisma/prisma-transaction-runner.js'
 // AuditModule, que no importa a ningún módulo de negocio, así que no se arma un ciclo.
 // RewardsAvailabilityService se exporta para US-42 (redemptions, al usar un canje).
 @Module({
-  imports: [AuditModule],
+  // US-34: la foto de la recompensa usa el puerto ImageStorage de images (módulo técnico sin dominio)
+  imports: [AuditModule, ImagesModule],
   // US-34: GET y POST /recompensas. US-40 agrega GET /recompensas/disponibles al mismo controller.
   controllers: [RewardsController],
   providers: [
