@@ -3,21 +3,28 @@
 // CAMBIOS_PROPUESTOS_AL_CONTRATO_PERFIL.md en la rama backend-maga).
 import { delay, http, HttpResponse } from 'msw'
 import type { MyPoints, MyProfile } from '@/features/my-account'
+import { monthKeyInArgentina } from '@/features/missions'
 import { API_URL } from '@/shared/api/http'
 import { accounts, passwordOf, setPassword } from './auth.handlers'
-import { customers } from './cashier.handlers'
+import {
+  claimCustomerMission,
+  customerMissionPeriodFromRequest,
+  customers,
+  myCustomerMissionsFor,
+} from './cashier.handlers'
 import { withLevelBenefits } from './level-benefits.seed'
 
 const STATUS_NAMES: Record<number, string> = {
   400: 'Bad Request',
   401: 'Unauthorized',
   403: 'Forbidden',
+  404: 'Not Found',
   409: 'Conflict',
   429: 'Too Many Requests',
 }
 
 const errorResponse = (
-  statusCode: 400 | 401 | 403 | 409 | 429,
+  statusCode: 400 | 401 | 403 | 404 | 409 | 429,
   message: string | string[],
   request: Request,
   code?: string,
@@ -168,6 +175,7 @@ const extraFields = (body: Record<string, unknown>, allowed: string[]) =>
     .filter((key) => !allowed.includes(key))
     .map((key) => `property ${key} should not exist`)
 
+
 export const myAccountHandlers = [
   http.get(`${API_URL}/customers/me`, async ({ request }) => {
     await delay(300)
@@ -183,6 +191,74 @@ export const myAccountHandlers = [
     const summary = points[caller.customer.id] ?? emptyPoints(caller.customer.id)
     // El beneficio sale de la configuración vigente, no de los datos fijos del cliente
     return HttpResponse.json({ ...summary, level: withLevelBenefits(summary.level) })
+  }),
+
+  // US-33: al consultar el mes actual, el backend asigna las misiones que falten.
+  http.get(`${API_URL}/customers/me/misiones`, async ({ request }) => {
+    await delay(300)
+    const caller = requireCustomer(request)
+    if ('error' in caller) return caller.error
+    if (!caller.customer.active) {
+      return errorResponse(401, 'Unauthorized', request, 'UNAUTHENTICATED')
+    }
+
+    const period = customerMissionPeriodFromRequest(request)
+    if (!period) {
+      return errorResponse(400, 'Elegí un mes de los últimos 12.', request)
+    }
+    return HttpResponse.json(myCustomerMissionsFor(caller.customer.id, period))
+  }),
+
+  // US-31 (§3.3.3): reclama sobre las mismas misiones que devuelve GET /customers/me/misiones.
+  http.patch(`${API_URL}/customers/me/misiones/:id/reclamar`, async ({ params, request }) => {
+    await delay(300)
+    const caller = requireCustomer(request)
+    if ('error' in caller) return caller.error
+    if (!caller.customer.active) {
+      return errorResponse(401, 'Unauthorized', request, 'UNAUTHENTICATED')
+    }
+
+    const assignmentId = Number(params.id)
+    // Solo se reclaman las del mes actual: al terminar el mes se reclaman solas (US-32)
+    const assignment = myCustomerMissionsFor(caller.customer.id, monthKeyInArgentina()).find(
+      (item) => item.id === assignmentId,
+    )
+    if (!assignment) return errorResponse(404, 'No existe la misión.', request)
+
+    if (assignment.status !== 'COMPLETED') {
+      const message =
+        assignment.status === 'IN_PROGRESS'
+          ? 'La misión todavía no está completada.'
+          : assignment.status === 'CLAIMED'
+            ? 'La recompensa de esta misión ya se reclamó.'
+            : 'La misión venció.'
+      return errorResponse(409, message, request, 'MISSION_NOT_CLAIMABLE')
+    }
+    if (assignment.rewardPoints === null) {
+      return errorResponse(409, 'Esta misión no tiene recompensa.', request, 'MISSION_NOT_CLAIMABLE')
+    }
+
+    const claimedAt = new Date().toISOString()
+    claimCustomerMission(assignment.id, claimedAt)
+
+    const summary = points[caller.customer.id] ?? emptyPoints(caller.customer.id)
+    const balanceAfter = summary.balance + assignment.rewardPoints
+    points[caller.customer.id] = {
+      ...summary,
+      balance: balanceAfter,
+      negativeBalance: balanceAfter < 0,
+    }
+
+    return HttpResponse.json({
+      customerMission: {
+        ...assignment,
+        status: 'CLAIMED',
+        claimedAt,
+        claimedBy: 'CUSTOMER',
+        canClaim: false,
+      },
+      balanceAfter,
+    })
   }),
 
   // §3.10.4: solo lo que cambia; con un error no se guarda nada

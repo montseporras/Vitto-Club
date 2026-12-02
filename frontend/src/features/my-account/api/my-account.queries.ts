@@ -3,11 +3,14 @@ import { updateSessionUser } from '@/features/auth'
 import type { ApiError } from '@/shared/api/ApiError'
 import type {
   ChangePasswordBody,
+  ClaimMissionRewardResult,
   MyProfile,
   UpdateMyProfileBody,
 } from '../types/my-account'
 import {
   changeMyPassword,
+  claimMissionReward,
+  getMyMissions,
   getMyPoints,
   getMyProfile,
   updateMyProfile,
@@ -22,6 +25,25 @@ export const useMyProfile = () =>
 
 export const useMyPoints = () =>
   useQuery({ queryKey: myAccountKeys.points(), queryFn: getMyPoints })
+
+/**
+ * Reclama la recompensa (§3.3.3). Con éxito o con error se vuelven a pedir las misiones y el
+ * saldo: con un 409 la misión ya cambió de estado (por ejemplo, se reclamó sola).
+ */
+export const useClaimMissionReward = () => {
+  const qc = useQueryClient()
+  return useMutation<ClaimMissionRewardResult, ApiError, number>({
+    mutationFn: claimMissionReward,
+    onSettled: () => qc.invalidateQueries({ queryKey: myAccountKeys.all }),
+  })
+}
+
+/** Misiones del mes del Cliente (S5 §3.3.2). Las muestran "Mis canjes" y "Misiones". */
+export const useMyMissions = (period?: string) =>
+  useQuery({
+    queryKey: myAccountKeys.missions(period),
+    queryFn: () => getMyMissions(period),
+  })
 
 /**
  * Guarda los datos de contacto. Si cambió el correo, cambió también el de

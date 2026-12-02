@@ -1,5 +1,6 @@
 import type { DocumentType } from '@/domain/documents'
 import type { Level } from '@/domain/levels'
+import type { MyMission } from './missions'
 
 /** GET y PATCH /customers/me (contrato §3.10.3). Sin `active` ni `deactivatedAt`. */
 export type MyProfile = {
@@ -52,6 +53,12 @@ export type MyPoints = {
     nextBenefit: string | null
   }
   nextExpirations: { points: number; expiresAt: string }[]
+}
+
+/** PATCH /customers/me/misiones/:id/reclamar (§3.3.3). */
+export type ClaimMissionRewardResult = {
+  customerMission: MyMission
+  balanceAfter: number
 }
 
 /** Códigos de error de Mi perfil: las decisiones se toman por estos, nunca por el mensaje. */

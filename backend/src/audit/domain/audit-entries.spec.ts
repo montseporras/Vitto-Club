@@ -3,12 +3,9 @@ import {
   consumptionRegisteredEntry,
   consumptionVoidedEntry,
   levelsUpdatedEntry,
-<<<<<<< HEAD
   messagesUpdatedEntry,
   birthdayBonusGrantedEntry,
-=======
   frequentCustomersUpdatedEntry,
->>>>>>> 17655ab70123e8df9123ebf6eb4dc1f07cad1e18
   customerCreatedEntry,
   customerDeactivatedEntry,
   customerUpdatedEntry,

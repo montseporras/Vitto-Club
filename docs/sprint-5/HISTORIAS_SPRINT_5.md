@@ -13,7 +13,7 @@
 >
 > **Versión 3 (12/11/2026, tarde).** Alineada con el contrato v3 (S5-51 a S5-58): Estadísticas rediseñadas
 > (pestañas con totales, conversión de los clientes nuevos, variación contra el mes anterior, gráficos lado a
-> lado), pantallas del Administrador con el formato de Auditoría y paginado que entra en la pantalla. Cambian
+> lado), pantallas del Administrador con el formato de Auditoría y paginado de 6 filas. Cambian
 > CA-28.1, CA-51.1, CA-51.4, CA-52.4, CA-53.1, CA-53.2, CA-54.5, CA-55.2 y CA-55.3, y el ARRASTRE-S4 suma los
 > ajustes a pantallas de sprints anteriores (`AJUSTES_PANTALLAS_SPRINTS_ANTERIORES.md`). **S5-52 ya está
 > confirmada** (Deni, 12/11: contra los mismos días del mes anterior).
@@ -72,28 +72,32 @@ objetivo pasa a **Completada**; sin recompensa, ahí termina. 4. Con recompensa,
 
 | Ítem | Título | Backend: responsable | Backend: rama | Frontend: responsable | Frontend: rama | Carpeta del front | Estado |
 |---|---|---|---|---|---|---|---|
-| ARRASTRE-S4 | Cierre del Sprint 4 (`CIERRE_SPRINT_4.md`) | | | | | Según el ítem | Sin empezar |
-| BASE-5 | Modelo de misiones, notificaciones, envíos de promociones, imágenes y beneficios | | | — (no tiene pantalla) | — | — | Sin empezar |
-| US-14 | Configurar mensajes automáticos | | | | | `features/notifications` | Sin empezar |
-| US-15 | Configurar promociones especiales | | | | | `features/notifications` | Sin empezar |
-| US-28 | Crear misión mensual | | | | | `features/missions` | Sin empezar |
-| US-29 | Editar / dar de baja misión | | | | | `features/missions` | Sin empezar |
-| US-30 | Progreso y cumplimiento automático de misiones | | | — (sin pantalla propia) | — | `features/cashier` (aviso en "Consumo registrado") | Sin empezar |
-| US-31 | Reclamar recompensa de misión | | | | | `features/my-account` | Sin empezar |
-| US-32 | Vencer y reiniciar misiones | | | — (sin pantalla) | — | — | Sin empezar |
-| US-33 | Consultar misiones | | | | | `features/my-account` (Cliente), `features/customers` (ficha), `features/cashier` (panel) | Sin empezar |
-| US-34 | Imagen de la recompensa | | | | | `features/rewards` | Sin empezar |
-| US-47 | Notificar vencimiento de puntos | | | — | — | — | Sin empezar |
-| US-48 | Notificar cumpleaños | | | — | — | — | Sin empezar |
-| US-49 | Notificar promociones | | | | | `features/notifications` | Sin empezar |
-| US-50 | Notificar avance de misiones | | | — | — | — | Sin empezar |
-| US-51 | Estadísticas de clientes | | | | | `features/statistics` | Sin empezar |
-| US-52 | Estadísticas de consumos por período | | | | | `features/statistics` | Sin empezar |
-| US-53 | Estadísticas de puntos | | | | | `features/statistics` | Sin empezar |
-| US-54 | Estadísticas de niveles, misiones y recompensas | | | | | `features/statistics` | Sin empezar |
-| US-55 | Exportar reportes generados | | | | | `features/statistics` | Sin empezar |
-| FOTO-PERFIL | Foto de perfil del Cliente (S5-1) | | | | | `features/my-account` | Sin empezar |
-| NIV-BEN | Beneficios de los niveles (S5-2) | | | | | `features/points` y `features/my-account` | Sin empezar |
+| ARRASTRE-S4 | Cierre del Sprint 4 (`CIERRE_SPRINT_4.md`) | | | | | Según el ítem | En revisión (falta correr test:e2e completo y verificar A4-10 y A4-14) |
+| BASE-5 | Modelo de misiones, notificaciones, envíos de promociones, imágenes y beneficios | | | — (no tiene pantalla) | — | — | Hecha |
+| US-14 | Configurar mensajes automáticos | | | | | `features/notifications` | Hecha |
+| US-15 | Configurar promociones especiales | | | | | `features/notifications` | Hecha |
+| US-28 | Crear misión mensual | | | | | `features/missions` | Hecha |
+| US-29 | Editar / dar de baja misión | | | | | `features/missions` | Hecha |
+| US-30 | Progreso y cumplimiento automático de misiones | | | — (sin pantalla propia) | — | `features/cashier` (aviso en "Consumo registrado") | Hecha |
+| US-31 | Reclamar recompensa de misión | | | | | `features/my-account` | Hecha |
+| US-32 | Vencer y reiniciar misiones | | | — (sin pantalla) | — | — | Hecha |
+| US-33 | Consultar misiones | | | | | `features/my-account` (Cliente), `features/customers` (ficha), `features/cashier` (panel) | Hecha |
+| US-34 | Imagen de la recompensa | | | | | `features/rewards` | Hecha |
+| US-47 | Notificar vencimiento de puntos | | | — | — | — | Hecha |
+| US-48 | Notificar cumpleaños | | | — | — | — | Hecha |
+| US-49 | Notificar promociones | | | | | `features/notifications` | Hecha |
+| US-50 | Notificar avance de misiones | | | — | — | — | Hecha |
+| US-51 | Estadísticas de clientes | | | | | `features/statistics` | Hecha |
+| US-52 | Estadísticas de consumos por período | | | | | `features/statistics` | Hecha |
+| US-53 | Estadísticas de puntos | | | | | `features/statistics` | Hecha |
+| US-54 | Estadísticas de niveles, misiones y recompensas | | | | | `features/statistics` | Hecha |
+| US-55 | Exportar reportes generados | | | | | `features/statistics` | Hecha |
+| US-60 | Consultar información del programa y contactar al restaurante | | | | | `features/my-account` | Hecha |
+| US-61 | Navegar la aplicación del Cliente | | | | | `features/my-account, features/rewards` | Hecha |
+| EXP-GRAL | Mejoras transversales de experiencia de uso (S5-62) | | | | | `shared/` | Hecha |
+| SEED | Datos de demo (S5-63) | | | | |  | Hecha |
+| FOTO-PERFIL | Foto de perfil del Cliente (S5-1) | | | | | `features/my-account` | Hecha |
+| NIV-BEN | Beneficios de los niveles (S5-2) | | | | | `features/points` y `features/my-account` | Hecha |
 | CTA-CLI | Cuentas de los clientes (S5-3) | | | | | `features/customers` | Sin empezar |
 | CI | Integración continua con GitHub Actions (S5-30) | | | — | — | `.github/workflows/` | Sin empezar |
 
@@ -355,7 +359,7 @@ cancelado, dos corridas), cancelar, permisos.
 
 - **CA-28.1 [B+F] Listado** de §3.1.2: columnas, objetivo armado en texto, "Sin recompensa", vigencia,
   completadas este mes, estado; filtro, búsqueda y **Orden** (Más recientes por defecto · Más antiguas,
-  `order`, S5-45); paginado que entra en la pantalla, con "Siguiente" siempre a la vista (S5-57); vacío. La fila no tiene botones: abre el **detalle** (US-29).
+  `order`, S5-45); paginado de 6 filas (S5-60); vacío. La fila no tiene botones: abre el **detalle** (US-29).
 - **CA-28.2 [B+F] Crear con recompensa.** Dado "Vení 3 veces", `CONSUMPTION_COUNT`, objetivo 3, 50 pts, desde
   el mes actual, cuando se guarda: `201`, `ACTIVE`, auditoría `MISSION_CREATED` y toast "Misión guardada.".
 - **CA-28.3 [B+F] Sin recompensa.** Con la casilla "Sin recompensa", `rewardPoints: null` y el listado dice "Sin
@@ -789,3 +793,56 @@ más canjeadas con su % (S5-48) y "{n} canjes usados" · CA-54.6 [B] permisos.
 - **CA-CI.4** Los e2e no corren en el CI (necesitan PostgreSQL); el README lo aclara.
 - **CA-CI.5** Un PR con un error de lint o un test roto queda en rojo.
 - **CA-CI.6** No usa secretos: ningún paso necesita claves de Resend ni de Cloudinary.
+
+---
+
+### US-60 — Consultar información del programa y contactar al restaurante
+
+| | |
+|---|---|
+| **RF** | RF-066 |
+| **S5** | S5-61 |
+
+**Criterios de aceptación**
+
+- **CA-60.1 [F]** Mi perfil → Ayuda con las preguntas frecuentes del programa.
+- **CA-60.2 [F]** Mi perfil → Notificaciones lista los avisos por correo y el email del cliente, sin interruptores.
+- **CA-60.3 [F]** "Consultas y reservas" y "Consultanos por WhatsApp" abren `wa.me` con "Hola, soy {nombre} y me gustaría...".
+- **CA-60.4 [F]** Carrusel de propuestas fijas en Inicio (cada 8 s, sin fin) y detalle en `/mi-cuenta/promos/:slug` (S5-59).
+
+---
+
+### US-61 — Navegar la aplicación del Cliente
+
+| | |
+|---|---|
+| **RF** | RF-017 |
+| **RNF** | RNF-3 |
+| **S5** | S5-61 |
+
+**Criterios de aceptación**
+
+- **CA-61.1 [F]** Cuatro secciones; barra fija abajo en celular y arriba desde tablet.
+- **CA-61.2 [F]** Inicio con saldo, nivel y 4 recompensas.
+- **CA-61.3 [F]** Mis canjes con 2 misiones del mes, últimos canjes y código en grande.
+- **CA-61.4 [F]** Recompensas con buscador, filtros y detalle con "Canjear recompensa".
+- **CA-61.5 [F]** Mi perfil con Mis datos, Mi nivel, Notificaciones, Ayuda y Cerrar sesión.
+- **CA-61.6 [F]** Historial con pestañas Consumos y Canjes.
+
+---
+
+### EXP-GRAL — Mejoras transversales de experiencia de uso (S5-62)
+
+**Sin criterios nuevos de negocio:** cada pantalla sigue su contrato.
+
+**Recorrido**
+
+- Cerrar con cambios (aviso), eliminar y deshacer dentro de 5 s, Escape en cada modal, iniciar y cerrar sesión.
+
+---
+
+### SEED — Datos de demo (S5-63)
+
+**Criterio de aceptación**
+
+- `npm run seed:demo` corre en una base vacía, en una sola transacción, y los saldos resultantes cumplen las reglas de puntos.
