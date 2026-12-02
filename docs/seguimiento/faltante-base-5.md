@@ -25,7 +25,7 @@
 
 | # | Pendiente | Capa | Bloquea algo | Estado |
 |---|---|---|---|---|
-| B-1 | Probar Cloudinary y Resend con cuentas reales | Backend | Producción | ⬜ Sin hacer |
+| B-1 | Probar Cloudinary y Resend con cuentas reales | Backend | Producción | 🟨 Cloudinary ✅ y Resend ✅ probados el 02/12 con `onboarding@resend.dev`; falta verificar un dominio propio y ver el correo en Outlook |
 | B-2 | Descripción del movimiento `MISSION_REWARD` | Backend | US-31 | ⬜ Lo hace US-31 |
 | B-3 | Texto para el Cliente de los movimientos de regalo | Backend y frontend | US-31 y US-48 | ⬜ Decisión abierta |
 | B-4 | Documentos de `docs/` que no se actualizaron | Documentos | No | ⬜ Cada historia |
@@ -84,6 +84,28 @@ Si algo falla con la cuenta real, se va a ver recién en la demo o en la entrega
 4. **Cuidado:** con `true` el backend usa Resend de verdad. Usá **solo tu propio email** y un cliente de prueba.
    Nunca lo dejes en `true` apuntando a una base con clientes reales.
 5. Volver `NOTIFICATIONS_EMAIL_ENABLED=false` al terminar.
+
+### Resultado de Cloudinary (02/12/2026): 20 de 20 comprobaciones OK
+Con una cuenta real y un script descartable (fuera del repo) que llama al adaptador `CloudinaryImageStorage`. Se borró todo lo subido.
+- Sube un JPG y un PNG `PUBLIC` a `vitto-club/rewards`: la `url` abre en el navegador (HTTP 200, `image/jpeg` e `image/png`).
+- Sube un PNG, un JPG y un WebP `AUTHENTICATED` a `vitto-club/customers`: `url` es `null`, la dirección normal da 404 y la de
+  `authenticated` sin firma da 401.
+- **`signedUrl` funciona con los tres formatos:** abre la imagen (HTTP 200, `image/jpeg`), así que la conversión a `jpg` que se
+  suponía **sí anda**. No se pudo probar que deje de abrir pasada una hora (habría que esperarla).
+- Un PDF renombrado a `.jpg` y un archivo de más de 2 MB se rechazan con `INVALID_IMAGE` y no aparece nada nuevo en Cloudinary.
+- `delete` borra la imagen (la `url` pública pasa a 404) y borrar una que no existe no es error.
+- No se probó el endpoint `PUT /recompensas/:id/foto` de punta a punta contra Cloudinary (los e2e usan el adaptador falso).
+
+### Resultado de Resend (02/12/2026)
+Con una cuenta real y un script descartable (fuera del repo) que usa `ResendEmailSender`, el logo real y `buildEmailHtml`.
+- **El correo llega.** Probado con el remitente `Vitto Club <onboarding@resend.dev>` al email de la cuenta de Resend. **En Gmail se ve bien:**
+  el logo arriba, el mensaje y el pie fijo (lo confirmó Montse con una captura).
+- **Una dirección inválida rechaza** con el texto de Resend, que es el que queda en `notifications.error`: "Invalid `to` field. The email
+  address needs to follow the `email@example.com` or `Name <email@example.com>` format."
+- **Un remitente de Gmail no sirve.** Con `NOTIFICATIONS_FROM=Vitto Club <algo@gmail.com>` Resend rechaza con "The gmail.com domain is not
+  verified": todos los correos quedarían `FAILED`. Hay que usar `onboarding@resend.dev` para probar o un dominio propio verificado.
+- **Falta:** verificar un dominio propio en Resend (Domains: registros SPF y DKIM) para poder escribirles a los clientes reales; con
+  `onboarding@resend.dev` solo se manda al email de la cuenta. Y ver el correo en Outlook (no se probó).
 
 ### Cómo se sabe que está hecho
 Cada punto de la lista se comprobó a mano, y lo que falló se corrigió con un test unitario que lo cubra. Anotar

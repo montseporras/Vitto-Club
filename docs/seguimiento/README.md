@@ -13,6 +13,7 @@ Documentos que cambian con el tiempo: estado, decisiones, pendientes y pedidos e
 | [faltante-sprint-4](./faltante-sprint-4.md) | Lo que quedó del arrastre del Sprint 4 (ARRASTRE-S4), paso a paso, para que cualquiera lo tome |
 | [faltante-base-5](./faltante-base-5.md) | Lo que quedó sin hacer o sin comprobar de BASE-5 (cuentas reales de Cloudinary y Resend, descripciones de movimientos, documentos, procesos nuevos), paso a paso |
 | [notificaciones-pendientes](./notificaciones-pendientes.md) | Notificaciones (US-14): el logo del correo, la pantalla, las decisiones por confirmar, las limitaciones conocidas y **la guía para usar `enviar`** (US-15, 47, 48, 49 y 50) |
+| [notificaciones-puesta-en-produccion](./notificaciones-puesta-en-produccion.md) | Lo que falta para que las notificaciones funcionen en producción y **quién tiene que hacerlo**: variables en Render, mantener el servidor despierto, dominio en Resend y decisiones por confirmar |
 | [estado-puntos-y-consumos](./estado-puntos-y-consumos.md) | Foto del 18/10: BASE, US-21 y US-22 (backend). Superada por `estado-actual` |
 | [avisos-cambios-2026-10-20](./avisos-cambios-2026-10-20.md) | Avisos al equipo del 20/10: "Compra" → "Consumo" en el código y lote `VOIDED` |
 | [diferencias-prototipo-frontend](./diferencias-prototipo-frontend.md) | Diferencias entre el prototipo v2 y el frontend tras la alineación visual del 19/10 |
