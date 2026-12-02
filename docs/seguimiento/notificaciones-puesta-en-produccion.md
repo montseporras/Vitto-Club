@@ -14,6 +14,29 @@
 > el servicio (en Render, **New → Web Service**, el formulario trae la sección **Environment Variables**), junto con las del resto del backend
 > (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, etc.; ver `backend/.env.example`). Quien sepa si existe el servicio debe aclararlo acá.
 
+## Para cada integrante (en su computadora)
+
+El archivo `backend/.env` de cada persona **no se sube a GitHub**: las claves no se comparten por el repo. Cada integrante elige:
+
+**Opción 1 (la normal, no hace falta pedirle nada a nadie):** dejar en `backend/.env`
+```
+IMAGES_STORAGE_ENABLED=false
+NOTIFICATIONS_EMAIL_ENABLED=false
+```
+Todo funciona igual, pero con adaptadores de mentira: no se mandan correos reales ni se suben fotos reales (el correo queda en el log y se
+registra como "No enviada"; la foto se valida pero no se sube). Es lo que usan los tests.
+
+**Opción 2 (para probar fotos o correos de verdad):**
+- **Fotos (Cloudinary):** quien tiene la cuenta le pasa las tres claves **por un canal privado** (nunca GitHub ni un chat grupal) y la persona
+  completa `IMAGES_STORAGE_ENABLED=true`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`. Todos suben a la misma
+  carpeta de la misma nube.
+- **Correos (Resend):** mientras el remitente sea `onboarding@resend.dev` (no hay dominio propio, ver P-3), **todos los correos llegan solo al
+  email de la cuenta de Resend**, sin importar quién los dispare. Compartir la clave no cambia eso. Para que cada integrante reciba los suyos
+  hace falta el dominio propio verificado.
+- Al terminar de probar, volver las dos variables a `false`.
+
+---
+
 ## Resumen
 
 | # | Qué hay que hacer | Quién | Bloquea | Estado |
