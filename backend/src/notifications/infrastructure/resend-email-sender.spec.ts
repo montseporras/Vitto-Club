@@ -129,6 +129,27 @@ describe('ResendEmailSender (CA-B5.7, contrato S5 §3.8.3)', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ html: '<p>Hola Sofía</p>' }));
   });
 
+  it('si el mensaje trae el logo adjunto, lo manda como imagen inline (contentId)', async () => {
+    const { client, send } = clientReturning({ data: { id: 're_1' }, error: null });
+    const logo = { filename: 'logo-vitto.png', content: Buffer.from('png'), contentType: 'image/png', contentId: 'logo' };
+
+    await new ResendEmailSender(client, 'avisos@vitto.club').send({
+      ...message,
+      html: '<img src="cid:logo">',
+      attachments: [logo],
+    });
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ attachments: [logo] }));
+  });
+
+  it('sin adjuntos no manda el campo attachments', async () => {
+    const { client, send } = clientReturning({ data: { id: 're_1' }, error: null });
+
+    await new ResendEmailSender(client, 'avisos@vitto.club').send(message);
+
+    expect(send.mock.calls[0]?.[0]).not.toHaveProperty('attachments');
+  });
+
   it('si el proveedor responde con error, rechaza con el motivo (queda FAILED con ese texto)', async () => {
     const { client } = clientReturning({ data: null, error: { message: 'The to address is not valid.' } });
 

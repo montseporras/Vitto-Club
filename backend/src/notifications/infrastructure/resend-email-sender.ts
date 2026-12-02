@@ -10,6 +10,7 @@ export type ResendClient = {
       subject: string;
       text: string;
       html?: string;
+      attachments?: { filename: string; content: Buffer; contentType: string; contentId: string }[];
     }): Promise<{ data: { id: string } | null; error: { message: string } | null }>;
   };
 };
@@ -57,6 +58,16 @@ export class ResendEmailSender extends EmailSender {
       subject: message.subject,
       text: message.text,
       ...(message.html === undefined ? {} : { html: message.html }),
+      ...(message.attachments === undefined
+        ? {}
+        : {
+            attachments: message.attachments.map(({ filename, content, contentType, contentId }) => ({
+              filename,
+              content,
+              contentType,
+              contentId,
+            })),
+          }),
     });
     if (error) {
       // El motivo queda en notifications.error (FAILED)

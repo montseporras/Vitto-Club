@@ -5,7 +5,9 @@ import type {
   NotificationRecord,
   NotificationTemplateRecord,
 } from '../domain/notification.js';
-import type { EmailMessage, EmailSendResult } from '../domain/port/email-sender.js';
+import { buildEmailHtml, EMAIL_LOGO_CONTENT_ID } from '../domain/notification-email.js';
+import { EmailLogo } from '../domain/port/email-logo.js';
+import type { EmailAttachment, EmailMessage, EmailSendResult } from '../domain/port/email-sender.js';
 import { EmailSender } from '../domain/port/email-sender.js';
 import { NotificationConfigRepository } from '../domain/port/notification-config.repository.js';
 import {
@@ -71,6 +73,10 @@ class FakeNotificationRepository extends NotificationRepository {
     return this.customers.get(customerId) ?? null;
   }
 
+  async findBirthdayCustomers(): Promise<never[]> {
+    throw new Error('no se usa en estos tests');
+  }
+
   async list(filters: NotificationListFilters) {
     this.lastListFilters = filters;
     return { items: [], total: 0 };
@@ -114,6 +120,22 @@ class FakeEmailSender extends EmailSender {
   }
 }
 
+const LOGO: EmailAttachment = {
+  filename: 'logo-vitto.png',
+  content: Buffer.from('logo de mentira'),
+  contentType: 'image/png',
+  contentId: EMAIL_LOGO_CONTENT_ID,
+};
+
+class FakeEmailLogo extends EmailLogo {
+  failure: Error | undefined;
+
+  async load(): Promise<EmailAttachment> {
+    if (this.failure) throw this.failure;
+    return LOGO;
+  }
+}
+
 const template = (type: AutomaticNotificationType, overrides: Partial<NotificationTemplateRecord> = {}) =>
   ({
     type,
@@ -131,6 +153,7 @@ function setup() {
   const config = new FakeConfigRepository();
   const email = new FakeEmailSender();
   const background = new BackgroundTasks();
+  const logo = new FakeEmailLogo();
   notifications.customers.set(7, { id: 7, firstName: 'Carolina', email: 'carolina@vitto.club' });
   config.templates.set(
     'POINTS_EXPIRING',
@@ -141,8 +164,8 @@ function setup() {
   );
   config.templates.set('BIRTHDAY', template('BIRTHDAY', { subject: '¡Feliz cumpleaños!', body: '¡Feliz cumpleaños, {nombre}! Te regalamos {puntos} pts.' }));
   config.templates.set('MISSION', template('MISSION', { subject: '¡Completaste una misión!', body: '¡Bien, {nombre}! Completaste la misión {mision}.' }));
-  const service = new NotificationsService(notifications, config, email, background);
-  return { service, notifications, config, email, background };
+  const service = new NotificationsService(notifications, config, email, background, logo);
+  return { service, notifications, config, email, background, logo };
 }
 
 const expiring = (overrides: Partial<SendAutomaticInput> = {}): SendAutomaticInput => ({
@@ -180,8 +203,33 @@ describe('NotificationsService.enviar (CA-14.7, contrato S5 §3.8)', () => {
         to: 'carolina@vitto.club',
         subject: 'Tus puntos están por vencer',
         text: 'Hola Carolina: tenés 120 pts que vencen el 20/11/2026.\n\nRecibís este correo porque sos parte de Vitto Club.',
+        html: buildEmailHtml('Hola Carolina: tenés 120 pts que vencen el 20/11/2026.'),
+        attachments: [LOGO],
       },
     ]);
+  });
+
+  it('el correo lleva el logo fijo adjunto (inline) y el HTML lo usa con cid:logo (§3.8.3)', async () => {
+    const { service, email } = setup();
+
+    await service.enviar(expiring());
+
+    const [message] = email.sent;
+    expect(message?.attachments).toEqual([LOGO]);
+    expect(message?.html).toContain(`src="cid:${LOGO.contentId}"`);
+    expect(message?.html).toContain('Hola Carolina: tenés 120 pts que vencen el 20/11/2026.');
+    expect(message?.html).toContain('Recibís este correo porque sos parte de Vitto Club.');
+  });
+
+  it('si no se puede leer el logo, el correo no sale: queda FAILED con el motivo', async () => {
+    const { service, email, logo, notifications } = setup();
+    logo.failure = new Error('ENOENT: no such file or directory');
+
+    const record = await service.enviar(expiring());
+
+    expect(email.sent).toEqual([]);
+    expect(record).toMatchObject({ status: 'FAILED', error: 'ENOENT: no such file or directory' });
+    expect(notifications.rows).toHaveLength(1);
   });
 
   it('{nombre} es siempre el nombre de pila del cliente: quien llama no lo puede pisar', async () => {
@@ -453,7 +501,14 @@ describe('NotificationsService.reenviar (CA-14.8, contrato S5 §3.8.5)', () => {
       resentFromId: failed.id,
     });
     expect(ctx.email.sent).toEqual([
-      { to: 'carolina.nueva@vitto.club', subject: failed.subject, text: expect.stringContaining(failed.body) },
+      {
+        to: 'carolina.nueva@vitto.club',
+        subject: failed.subject,
+        text: expect.stringContaining(failed.body),
+        // El reenvío lleva el mismo logo y el mismo HTML que el original
+        html: buildEmailHtml(failed.body),
+        attachments: [LOGO],
+      },
     ]);
     // El que falló queda como estaba (solo inserción)
     expect(ctx.notifications.rows.find((row) => row.id === failed.id)).toMatchObject({ status: 'FAILED', error: 'Timeout' });
@@ -511,7 +566,7 @@ describe('NotificationsService.reenviar (CA-14.8, contrato S5 §3.8.5)', () => {
     await ctx.background.idle();
 
     expect(await conflictBody(ctx.service.reenviar(again.id))).toEqual({
-      message: 'Este correo ya se reenvió.',
+      message: 'Este correo es un reenvío que falló y no se puede volver a reenviar.',
       code: 'NOTIFICATION_NOT_RESENDABLE',
     });
   });

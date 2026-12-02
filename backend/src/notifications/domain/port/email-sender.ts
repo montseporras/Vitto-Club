@@ -2,12 +2,22 @@
 // adaptadores: el de Resend y uno que solo deja el envío en el log (NOTIFICATIONS_EMAIL_ENABLED=false,
 // que es lo que usan el desarrollo y los e2e).
 
+// Un archivo que viaja dentro del correo. Con `contentId` es una imagen inline: el HTML la usa con `cid:{contentId}`
+export type EmailAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  contentId: string;
+};
+
 export type EmailMessage = {
   to: string;
   subject: string;
   text: string;
   // El cuerpo con el logo fijo y el pie lo arma US-14 al enviar (§3.8.3)
   html?: string;
+  // El logo fijo que usa el html (S5 §3.5.4)
+  attachments?: EmailAttachment[];
 };
 
 // SENT: el proveedor aceptó el correo. SKIPPED: el envío está apagado en el entorno y no se mandó nada

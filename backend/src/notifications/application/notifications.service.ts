@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { DocumentType } from '../../customers/domain/customer.js';
 import {
+  buildEmailHtml,
   fitColumn,
   NOTIFICATION_BODY_MAX,
   NOTIFICATION_ERROR_MAX,
@@ -16,6 +17,7 @@ import type {
   NotificationStatus,
   NotificationType,
 } from '../domain/notification.js';
+import { EmailLogo } from '../domain/port/email-logo.js';
 import { EmailSender } from '../domain/port/email-sender.js';
 import { NotificationConfigRepository } from '../domain/port/notification-config.repository.js';
 import {
@@ -27,6 +29,8 @@ import { BackgroundTasks } from './background-tasks.js';
 // Códigos de error del contrato S5 §5 y §3.8.5
 export const NOTIFICATION_NOT_RESENDABLE = 'NOTIFICATION_NOT_RESENDABLE';
 export const NOTIFICATION_DISABLED = 'NOTIFICATION_DISABLED';
+// Reenviar un correo que ya es un reenvío (que falló otra vez). Texto elegido a pedido de Montse: el contrato no lo da
+export const RESEND_OF_RESEND_MESSAGE = 'Este correo es un reenvío que falló y no se puede volver a reenviar.';
 
 // Un mensaje automático: el texto sale de la plantilla guardada (la que edita el Administrador) y quien llama solo
 // pone el motivo y los valores de las variables. {nombre} lo pone `enviar` con el nombre de pila del cliente.
@@ -88,6 +92,7 @@ export class NotificationsService {
     private readonly config: NotificationConfigRepository,
     private readonly emailSender: EmailSender,
     private readonly background: BackgroundTasks,
+    private readonly emailLogo: EmailLogo,
   ) {}
 
   // CA-14.7. Manda el correo y lo registra, siempre: enviado (`SENT`), fallido (`FAILED`, con el motivo) u omitido
@@ -166,10 +171,13 @@ export class NotificationsService {
         code: NOTIFICATION_NOT_RESENDABLE,
       });
     }
-    // Se reenvía una sola vez (§3.8.5): ni un original que ya se reenvió, ni un reenvío que también falló. Para este
-    // segundo caso el contrato dice "no se puede volver a reenviar" pero no da el texto: se usa el mismo mensaje
-    // (decisión por confirmar, ver docs/seguimiento/notificaciones-pendientes.md).
-    if (original.resentFromId !== null || this.resending.has(id) || (await this.notifications.existsResendOf(id))) {
+    // Se reenvía una sola vez (§3.8.5): ni un reenvío que también falló ni un original que ya se reenvió. Para el
+    // reenvío que falló el contrato dice "no se puede volver a reenviar" pero no da el texto: el mensaje es una
+    // decisión tomada a pedido de Montse (ver docs/seguimiento/notificaciones-pendientes.md, N-3 #1).
+    if (original.resentFromId !== null) {
+      throw new ConflictException({ message: RESEND_OF_RESEND_MESSAGE, code: NOTIFICATION_NOT_RESENDABLE });
+    }
+    if (this.resending.has(id) || (await this.notifications.existsResendOf(id))) {
       throw this.alreadyResent();
     }
     if (original.type !== 'PROMOTION') {
@@ -245,10 +253,18 @@ export class NotificationsService {
     return { ...result, page: input.page, limit: input.limit };
   }
 
-  // Manda el correo. Un fallo del proveedor no se propaga: queda como FAILED con su motivo (§2.6)
+  // Manda el correo con el logo fijo, el mensaje y el pie (§3.8.3): en texto y en HTML, con el logo adjunto. Un fallo del
+  // proveedor (o al leer el logo) no se propaga: queda como FAILED con su motivo (§2.6)
   private async deliver(to: string, subject: string, body: string): Promise<Delivery> {
     try {
-      const result = await this.emailSender.send({ to, subject, text: withFooter(body) });
+      const logo = await this.emailLogo.load();
+      const result = await this.emailSender.send({
+        to,
+        subject,
+        text: withFooter(body),
+        html: buildEmailHtml(body),
+        attachments: [logo],
+      });
       return { status: result, error: null };
     } catch (error) {
       const reason = error instanceof Error && error.message ? error.message : 'No se pudo enviar el correo.';

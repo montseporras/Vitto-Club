@@ -170,8 +170,23 @@ describe('Envío y reenvío de notificaciones (e2e, US-14)', () => {
           to: 'carolina@vitto.club',
           subject: 'Tus puntos están por vencer',
           text: `Hola Carolina: tenés 120 pts que vencen el 20/11/2026. ¡Usalos antes de que caduquen!\n\n${FOOTER}`,
+          html: expect.stringContaining('Hola Carolina: tenés 120 pts que vencen el 20/11/2026. ¡Usalos antes de que caduquen!'),
+          attachments: [expect.objectContaining({ filename: 'logo-vitto.png', contentType: 'image/png', contentId: 'logo' })],
         },
       ]);
+    });
+
+    it('el correo lleva el logo fijo de Vitto Club (adjunto inline, el archivo real), el mensaje y el pie (§3.8.3)', async () => {
+      await service.enviar(expiring());
+
+      const [message] = email.sent;
+      expect(message?.html).toContain('<img src="cid:logo"');
+      expect(message?.html).toContain('Hola Carolina');
+      expect(message?.html).toContain('Recibís este correo porque sos parte de Vitto Club.');
+      const [logo] = message?.attachments ?? [];
+      // Es el PNG de los recursos del backend, no un archivo vacío
+      expect([...(logo?.content.subarray(0, 8) ?? [])]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      expect(logo?.content.length).toBeGreaterThan(1000);
     });
 
     it('usa el mensaje guardado: si el Administrador lo edita, el correo sale con el texto nuevo', async () => {
@@ -304,7 +319,14 @@ describe('Envío y reenvío de notificaciones (e2e, US-14)', () => {
         resentFromId: failed.id,
       });
       expect(email.sent).toEqual([
-        { to: 'carolina.nueva@vitto.club', subject: failed.subject, text: `${failed.body}\n\n${FOOTER}` },
+        {
+          to: 'carolina.nueva@vitto.club',
+          subject: failed.subject,
+          text: `${failed.body}\n\n${FOOTER}`,
+          // El reenvío lleva el mismo logo que el original
+          html: expect.stringContaining(failed.body),
+          attachments: [expect.objectContaining({ filename: 'logo-vitto.png', contentId: 'logo' })],
+        },
       ]);
       // El que falló queda como estaba (solo inserción)
       expect(await prisma.notification.findUniqueOrThrow({ where: { id: failed.id } })).toMatchObject({
@@ -341,7 +363,8 @@ describe('Envío y reenvío de notificaciones (e2e, US-14)', () => {
       const again = await reenviar(first.body.id);
       expect(again.status).toBe(409);
       expect(again.body.code).toBe('NOTIFICATION_NOT_RESENDABLE');
-      expect(again.body.message).toBe('Este correo ya se reenvió.');
+      expect(again.body.message).toBe('Este correo es un reenvío que falló y no se puede volver a reenviar.');
+      expect(await prisma.notification.count({ where: { resentFromId: first.body.id } })).toBe(0);
     });
 
     it('con el envío apagado en el entorno el reenvío queda SKIPPED', async () => {
