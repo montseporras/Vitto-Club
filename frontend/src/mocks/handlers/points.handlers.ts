@@ -3,6 +3,7 @@
 import { http, HttpResponse } from 'msw';
 import { API_URL } from '@/shared/api/http';
 import { DEFAULT_POINTS_EXPIRATION_MONTHS } from '@/domain/expiration';
+import { levelBenefits, setLevelBenefits } from './level-benefits.seed';
 import type {
   FirstConsumptionBonus,
   LoyaltyLevelsConfiguration,
@@ -16,6 +17,7 @@ const FIRST_CONSUMPTION_BONUS_URL = `${API_URL}/loyalty/configuration/first-cons
 const POINTS_EQUIVALENCE_URL = `${API_URL}/loyalty/configuration/points-equivalence`;
 const POINTS_EXPIRATION_URL = `${API_URL}/loyalty/configuration/points-validity`;
 const LOYALTY_LEVELS_URL = `${API_URL}/loyalty/configuration/levels`;
+const FREQUENT_CUSTOMERS_URL = `${API_URL}/loyalty/configuration/frequent-customers`;
 
 // Fecha de la versión guardada, como la devuelve el backend en updatedAt.
 const now = () => new Date().toISOString();
@@ -40,7 +42,13 @@ let pointsExpiration: PointsExpiration = {
   updatedAt: now(),
 };
 
-let loyaltyLevels: LoyaltyLevelsConfiguration = {
+// Los beneficios viven aparte (level-benefits.seed) para que el Inicio del Cliente y la ficha vean lo guardado.
+type LoyaltyLevelsState = Omit<
+  LoyaltyLevelsConfiguration,
+  'bronzeBenefit' | 'silverBenefit' | 'goldBenefit'
+>;
+
+let loyaltyLevels: LoyaltyLevelsState = {
   levels: [
     { level: 'BRONZE', minPoints: 0, editable: false },
     { level: 'SILVER', minPoints: 300, editable: true },
@@ -51,6 +59,14 @@ let loyaltyLevels: LoyaltyLevelsConfiguration = {
 };
 
 const MAX_LEVEL_MIN_POINTS = 2_147_483_647;
+const MAX_BENEFIT_LENGTH = 255;
+const BENEFIT_FIELDS = ['bronzeBenefit', 'silverBenefit', 'goldBenefit'] as const;
+
+// Respuesta de GET y PUT …/levels: los umbrales de esta versión más los beneficios vigentes
+const levelsResponse = (): LoyaltyLevelsConfiguration => ({
+  ...loyaltyLevels,
+  ...levelBenefits,
+});
 
 // Mismos topes que el schema de Zod del formulario de equivalencia.
 const MAX_BASE_AMOUNT = 1_000_000;
@@ -109,7 +125,11 @@ const forbidden = (request: Request) => {
 function validateLoyaltyLevelsBody(body: Record<string, unknown>): string[] {
   const allowedFields = ['silverMinPoints', 'goldMinPoints'];
   const errors = Object.keys(body)
-    .filter((key) => !allowedFields.includes(key))
+    .filter(
+      (key) =>
+        !allowedFields.includes(key) &&
+        !(BENEFIT_FIELDS as readonly string[]).includes(key),
+    )
     .map((key) => `property ${key} should not exist`);
 
   for (const field of allowedFields) {
@@ -137,6 +157,17 @@ function validateLoyaltyLevelsBody(body: Record<string, unknown>): string[] {
     body.goldMinPoints <= body.silverMinPoints
   ) {
     errors.push('goldMinPoints must be greater than silverMinPoints');
+  }
+
+  // NIV-BEN: opcionales; texto de hasta 255 caracteres sin contar los espacios de los bordes
+  for (const field of BENEFIT_FIELDS) {
+    const value = body[field];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'string') {
+      errors.push('El beneficio debe ser un texto.');
+    } else if ([...value.trim()].length > MAX_BENEFIT_LENGTH) {
+      errors.push('El beneficio no puede superar los 255 caracteres.');
+    }
   }
 
   return errors;
@@ -223,11 +254,49 @@ function validatePointsExpirationBody(body: Record<string, unknown>): string[] {
   return errors;
 }
 
+// US-51: mínimo de consumos de un cliente frecuente (contrato S5 §3.9.6). Por defecto, 3.
+// Lo comparte statistics.handlers.ts para que las estadísticas usen el mismo mínimo.
+let frequentMinConsumptions = 3;
+export const getFrequentMinConsumptions = () => frequentMinConsumptions;
+
+function validateFrequentCustomersBody(body: Record<string, unknown>): string[] {
+  const errors = Object.keys(body)
+    .filter((key) => key !== 'minConsumptions')
+    .map((key) => `property ${key} should not exist`);
+
+  const { minConsumptions: min } = body;
+  if (typeof min !== 'number' || !Number.isInteger(min)) {
+    errors.push('minConsumptions must be an integer number');
+  } else if (min < 1) {
+    errors.push('minConsumptions must not be less than 1');
+  } else if (min > 100) {
+    errors.push('minConsumptions must not be greater than 100');
+  }
+  return errors;
+}
+
 export const pointsHandlers = [
+  // US-51: solo el Administrador consulta y cambia el mínimo de frecuente.
+  http.get(FREQUENT_CUSTOMERS_URL, ({ request }) => {
+    if (!isAdminRequest(request)) return forbidden(request);
+    return HttpResponse.json({ minConsumptions: frequentMinConsumptions });
+  }),
+
+  http.put(FREQUENT_CUSTOMERS_URL, async ({ request }) => {
+    if (!isAdminRequest(request)) return forbidden(request);
+
+    const body = (await request.json()) as Record<string, unknown>;
+    const errors = validateFrequentCustomersBody(body);
+    if (errors.length) return badRequest(errors, request);
+
+    frequentMinConsumptions = body.minConsumptions as number;
+    return HttpResponse.json({ minConsumptions: frequentMinConsumptions });
+  }),
+
   // US-27: solo el Administrador puede consultar y modificar los umbrales.
   http.get(LOYALTY_LEVELS_URL, ({ request }) => {
     if (!isAdminRequest(request)) return forbidden(request);
-    return HttpResponse.json(loyaltyLevels);
+    return HttpResponse.json(levelsResponse());
   }),
 
   http.put(LOYALTY_LEVELS_URL, async ({ request }) => {
@@ -246,7 +315,15 @@ export const pointsHandlers = [
       configurationVersion: loyaltyLevels.configurationVersion + 1,
       updatedAt: now(),
     };
-    return HttpResponse.json(loyaltyLevels);
+    // Un beneficio que no viene se conserva; null o vacío lo borra (S5 §3.10)
+    const next = { ...levelBenefits };
+    for (const field of BENEFIT_FIELDS) {
+      const value = body[field];
+      if (value === undefined) continue;
+      next[field] = typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+    }
+    setLevelBenefits(next);
+    return HttpResponse.json(levelsResponse());
   }),
 
   // RF-011: GET /api/loyalty/configuration/first-consumption-bonus

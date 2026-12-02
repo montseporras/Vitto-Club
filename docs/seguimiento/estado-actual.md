@@ -52,9 +52,9 @@ Encontrado al revisar el código. **No se corrigió nada**: es código de otras 
 |---|---|---|
 | A-02 | ✅ **Resuelto el 12/11 (ARRASTRE-S4):** `points_movements` es solo inserción (migración `sprint4_arrastre_points_movements_integrity`) | — |
 | A-03 | **Resuelto a medias el 12/11 (ARRASTRE-S4):** `points_movements` tiene `points <> 0` y "motivo obligatorio en `MANUAL_ADJUSTMENT`". **Siguen sin existir** los `CHECK` de las otras tablas de la §3.12 (montos y puntos de `consumptions`, anulación, lotes, deuda y acumulados de `customer_points`, niveles) | Migración nueva |
-| A-09 / B5 | `employees.phone`: la columna es nullable, pero el repositorio sigue guardando `''` y las filas viejas no se migraron | `backend/src/employees/infrastructure/employees.repository.ts:7` |
+| A-09 / B5 | ✅ **Resuelto el 14/11 (ARRASTRE-S4, A4-06):** el repositorio guarda `NULL` y la migración `sprint5_arrastre_employees_phone_null` convirtió los `''` | — |
 | B7 | ✅ **Resuelto el 12/11 (ARRASTRE-S4):** el CORS sale de `CORS_ORIGIN` (varios orígenes separados por coma; por defecto `http://localhost:5173`) | — |
-| A-13 | Las 13 notas `documentation-updates-*.md` siguen dentro del código. Su contenido ya está en [decisiones de implementación](./decisiones-de-implementacion.md) | `backend/src/*/`, `frontend/src/features/*/` |
+| A-13 | ✅ **14/11 (ARRASTRE-S4, A4-09):** se borraron las 4 notas del backend (US-25, US-43, US-44, US-45) y las 8 del frontend. Queda `rewards/documentation-updates-us37.md` porque tiene un dato que no está en `docs/` (una `DISABLED` por stock que además vence no cambia de motivo con el proceso diario). Lo demás de las notas ya está en [decisiones de implementación](./decisiones-de-implementacion.md) | `backend/src/*/`, `frontend/src/features/*/` |
 | A-10 | Las tablas de asignaciones de `HISTORIAS_SPRINT_3.md` §0 y `HISTORIAS_SPRINT_4.md` §0 dicen "Sin empezar" casi en todo | Fuentes de verdad (las actualiza el equipo) |
 | A-07 | Ficha del cliente para el **Cajero** (US-19, contrato S3 §3.4.1). El router no tiene ninguna ruta de ficha en `/caja`; solo existe la del Administrador (`/admin/clientes/:id`). Confirmar si con los ajustes de navegación del 25/10 sigue haciendo falta | `frontend/src/app/router/paths.ts` |
 
@@ -77,9 +77,6 @@ el documento) y **NAV** (menú "Recompensas", pantalla vieja de Movimientos de p
 
 ### Otros
 
-- `backend/test/customer-registration.e2e-spec.ts:234` sigue con `it.skip` ("volver a registrarse con el
-  mismo email"), aunque el cambio que lo bloqueaba (email de cuentas único entre activas) ya está.
-- `frontend/src/shared/components/ui/Modal.tsx` no se cierra con Escape: cada modal suma su listener.
 - Los saldos de los mocks del Cliente y de Caja son independientes (no afecta al backend real).
 - Errores de tipos en `npx tsc --noEmit` de algunos e2e (`supertest`), conocidos desde el Sprint 3.
 
@@ -92,7 +89,7 @@ Proyecto v1.7** y la **Definición del Producto v1.4** (los tres fuera del repo)
 
 | RF / US | Qué piden los documentos | Qué hay | Comentario |
 |---|---|---|---|
-| RF-029 / US-27 | "Consultar los niveles… su puntaje mínimo **y sus beneficios asociados**". El caso CP-US27-02 de la Definición del Producto carga "Beneficios: Postre gratis" | No hay beneficios en la base ni en la pantalla | Pasa al Sprint 5 (decisión de Deni, 09/11). El contrato S3 §3.7 los había dejado "pendientes de definir" |
+| RF-029 / US-27 | "Consultar los niveles… su puntaje mínimo **y sus beneficios asociados**". El caso CP-US27-02 de la Definición del Producto carga "Beneficios: Postre gratis" | No hay beneficios en la base ni en la pantalla | Pasa al Sprint 5 (decisión de Deni, 09/11). El contrato S3 §3.7 los había dejado "pendientes de definir". **Hecho el 14/11 (NIV-BEN), backend y frontend; falta el recorrido manual con la app abierta** |
 | RF-08 / US-08 | "Visualizar la cuenta de acceso de un usuario, **cualquiera sea su rol**" | `/usuarios` muestra solo cuentas de empleados | Pasa al Sprint 5 (decisión de Deni, 09/11: el Administrador tiene que ver también las cuentas de los clientes) |
 | RF-017 / US-19 | Consultar "misiones vigentes con su progreso" | No existe (misiones son del Sprint 5) | Se completa con US-33 |
 | RF-038 / US-34 | Recompensa con imagen | Sin foto (S4-17) | El Story Map la pasa al Sprint 5 ("US-34 — Imagen de la recompensa") |
@@ -149,17 +146,17 @@ Decidido por Deni el 09/11/2026: todo lo que debía estar y no está hecho pasa 
 | # | Qué | Origen | Por qué no figura en el Story Map |
 |---|---|---|---|
 | 1 | **Foto de perfil del Cliente** | Decisión #9 del contrato S3 (la ponía en el Sprint 4) y PD-2 del contrato S4 (la pasa al Sprint 5) | No hay ningún RF ni US que la pida: RF-065 / US-59 no mencionan la foto. Hay que sumarla a RF-065 y a US-59 (o crear un RF y una US nuevos) |
-| 2 | **Beneficios de los niveles** (mostrarlos y guardarlos) | RF-029 del Plan de Proyecto; CP-US27-02 de la Definición del Producto ("Beneficios: Postre gratis") | Es parte de US-27 (Sprint 3), que figura como terminada. El contrato S3 §3.7 los dejó "pendientes de definir". Decidido (S5-26): un texto informativo por nivel, que no cambia los puntos (NIV-BEN) |
+| 2 | **Beneficios de los niveles** (mostrarlos y guardarlos) | RF-029 del Plan de Proyecto; CP-US27-02 de la Definición del Producto ("Beneficios: Postre gratis") | Es parte de US-27 (Sprint 3), que figura como terminada. El contrato S3 §3.7 los dejó "pendientes de definir". Decidido (S5-26): un texto informativo por nivel, que no cambia los puntos (NIV-BEN). **Hecho el 14/11, backend y frontend; falta el recorrido manual con la app abierta** |
 | 3 | **El Administrador ve también las cuentas de los clientes** | RF-08 ("cualquiera sea su rol") / US-08 | Es parte de US-08 (Sprint 2), que figura como terminada. Hoy `GET /usuarios` solo devuelve cuentas de empleados (`findAllEmployeeAccounts`) y la pantalla de Clientes no muestra el estado de la cuenta |
 | 4 | Bloquear la recompensa al confirmar un canje | Anotado por US-35 (ítem 7 de las verificaciones pendientes) | Arrastre de US-40 |
 | 5 | Test: usar un canje rechazado por la desactivación | Ítem 4 de las verificaciones pendientes | Arrastre de US-42 |
 | 6 | Trigger de solo inserción y `CHECK` de `points_movements` y demás tablas del Sprint 3 | A-02 y A-03 del cierre del Sprint 3 | Arrastre de BASE (Sprint 3) |
-| 7 | `employees.phone` en `NULL` y migrar los `''` | A-09 / B5 | Arrastre de CORR (Sprint 3) |
+| 7 | ✅ `employees.phone` en `NULL` y migrar los `''` (14/11) | A-09 / B5 | Arrastre de CORR (Sprint 3) |
 | 8 | CORS por variable de entorno y configuración de despliegue (Vercel, Render, Neon) | B7; Seguimiento §2.6 | Tecnología declarada sin historia |
 | 9 | Scripts `rewards:expire` y `redemptions:expire`, sus variables en `.env.example` y apagarlas en `test/setup-e2e-env.ts` | US-37 y US-44 | Configuración compartida que quedó sin aplicar |
-| 10 | Habilitar el e2e saltado de "volver a registrarse con el mismo email" | `customer-registration.e2e-spec.ts:235` | Arrastre de US-58 |
+| 10 | ✅ (14/11) Habilitar el e2e saltado de "volver a registrarse con el mismo email" | `customer-registration.e2e-spec.ts:235` | Arrastre de US-58 |
 | 11 | CI con GitHub Actions y tests del frontend (Vitest + Testing Library) | Seguimiento §2.6; D-17 | Tecnología declarada sin historia. Decidido (S5-30): se hace el CI y Vitest se saca del Seguimiento |
-| 12 | Sacar las notas `documentation-updates-*.md` del código | A-13 | Tarea de documentación |
+| 12 | ✅ (14/11) Sacar las notas `documentation-updates-*.md` del código (queda solo la de US-37, por el dato sin documentar) | A-13 | Tarea de documentación |
 
 Los ítems 1, 2 y 3 cambian el alcance de historias ya cerradas: hay que reflejarlos en el Plan de Proyecto
 (RF-065), en el Seguimiento (Story Map del Sprint 5, y marcar US-08 y US-27 como completadas en parte) y en

@@ -14,7 +14,7 @@ import {
   LoyaltyProgramConfigurationData,
   LoyaltyProgramConfigurationInput,
 } from '../domain/loyalty-program-configuration.js';
-import type { LevelThresholds } from '../domain/levels.js';
+import type { LevelsInput } from '../domain/levels.js';
 
 function toBonusType(value: string): FirstConsumptionBonusType {
   if (value === 'PERCENTAGE' || value === 'FIXED_AMOUNT') {
@@ -35,6 +35,10 @@ function toDomain(record: PrismaConfig): LoyaltyProgramConfiguration {
     bonusValue: record.bonusValue?.toNumber() ?? null,
     silverMinPoints: record.silverMinPoints,
     goldMinPoints: record.goldMinPoints,
+    frequentMinConsumptions: record.frequentMinConsumptions,
+    bronzeBenefit: record.bronzeBenefit,
+    silverBenefit: record.silverBenefit,
+    goldBenefit: record.goldBenefit,
     isActive: record.isActive,
     validFrom: record.validFrom,
     validTo: record.validTo,
@@ -116,12 +120,22 @@ export class LoyaltyPrismaRepository implements LoyaltyConfigurationRepository {
     });
   }
 
-  async saveLevels(
-    thresholds: LevelThresholds,
+  async saveLevels(levels: LevelsInput): Promise<LoyaltyProgramConfiguration> {
+    return await this.updatePartialConfig({
+      silverMinPoints: levels.silverMinPoints,
+      goldMinPoints: levels.goldMinPoints,
+      bronzeBenefit: levels.bronzeBenefit,
+      silverBenefit: levels.silverBenefit,
+      goldBenefit: levels.goldBenefit,
+    });
+  }
+
+  // US-51 (§3.9.6): versión nueva con el mínimo de cliente frecuente, copiando el resto
+  async saveFrequentMinConsumptions(
+    minConsumptions: number,
   ): Promise<LoyaltyProgramConfiguration> {
     return await this.updatePartialConfig({
-      silverMinPoints: thresholds.silverMinPoints,
-      goldMinPoints: thresholds.goldMinPoints,
+      frequentMinConsumptions: minConsumptions,
     });
   }
 
@@ -232,6 +246,10 @@ export class LoyaltyPrismaRepository implements LoyaltyConfigurationRepository {
         bonusValue: data.bonusValue,
         silverMinPoints: data.silverMinPoints,
         goldMinPoints: data.goldMinPoints,
+        frequentMinConsumptions: data.frequentMinConsumptions,
+        bronzeBenefit: data.bronzeBenefit,
+        silverBenefit: data.silverBenefit,
+        goldBenefit: data.goldBenefit,
         isActive: true,
         validFrom: now,
         validTo: null,
