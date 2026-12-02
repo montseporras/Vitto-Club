@@ -21,6 +21,7 @@ import {
   rewardDeactivatedEntry,
   rewardDeletedEntry,
   rewardUpdatedEntry,
+  rewardPhotoEntry,
   rewardDisabledEntry,
   rewardEnabledEntry,
   type CustomerSnapshot,
@@ -620,6 +621,27 @@ describe('redemptionUsedEntry() (US-42)', () => {
       ],
     });
     expect(() => assertValidAuditEntry(entry)).not.toThrow();
+  });
+});
+
+describe('rewardPhotoEntry() (US-34)', () => {
+  const admin = { type: 'EMPLOYEE' as const, accountId: 1 };
+
+  it('CA-34.14: "Foto: Actualizada" al subir o reemplazar', () => {
+    const entry = rewardPhotoEntry(admin, 'Café + medialuna', 'UPDATED');
+
+    expect(entry).toEqual({
+      actor: admin,
+      module: 'REWARDS',
+      action: 'REWARD_UPDATED',
+      description: 'Editó la recompensa "Café + medialuna"',
+      details: [{ label: 'Foto', value: 'Actualizada' }],
+    });
+    expect(() => assertValidAuditEntry(entry)).not.toThrow();
+  });
+
+  it('CA-34.14: "Foto: Quitada" al quitar', () => {
+    expect(rewardPhotoEntry(admin, 'Café + medialuna', 'REMOVED').details).toEqual([{ label: 'Foto', value: 'Quitada' }]);
   });
 });
 

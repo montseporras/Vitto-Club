@@ -465,6 +465,22 @@ export function rewardUpdatedEntry(
   };
 }
 
+// REWARD_UPDATED (S5 §3.5.2, US-34): la foto de la recompensa cambió. Una sola fila, "Foto: Actualizada"
+// (se subió o se reemplazó) o "Foto: Quitada". La description es la misma que la de la edición.
+export type RewardPhotoChange = 'UPDATED' | 'REMOVED';
+
+const REWARD_PHOTO_LABELS: Record<RewardPhotoChange, string> = { UPDATED: 'Actualizada', REMOVED: 'Quitada' };
+
+export function rewardPhotoEntry(actor: AuditActor, rewardName: string, photoChange: RewardPhotoChange): AuditEntryInput {
+  return {
+    actor,
+    module: 'REWARDS',
+    action: 'REWARD_UPDATED',
+    description: `Editó la recompensa "${rewardName}"`,
+    details: [{ label: 'Foto', value: REWARD_PHOTO_LABELS[photoChange] }],
+  };
+}
+
 // UI de RewardStatus (§2.1)
 const REWARD_STATUS_LABELS = {
   ACTIVE: 'Activa',

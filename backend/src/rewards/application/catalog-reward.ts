@@ -14,8 +14,8 @@ export type CatalogReward = {
   daysToExpire: number | null;
   status: RewardStatus;
   disabledReason: RewardDisabledReason | null;
-  // Siempre null en el Sprint 4 (§3.3)
-  photoUrl: null;
+  // US-34 (S5 §3.5.2): la secure_url de Cloudinary, o null si no tiene foto
+  photoUrl: string | null;
   usedCount: number;
 };
 
@@ -31,7 +31,7 @@ export function toCatalogReward(entry: CatalogEntry): CatalogReward {
     daysToExpire: entry.daysToExpire,
     status: entry.status,
     disabledReason: entry.disabledReason,
-    photoUrl: null,
+    photoUrl: reward.getPhotoUrl(),
     usedCount: reward.getUsedCount(),
   };
 }
