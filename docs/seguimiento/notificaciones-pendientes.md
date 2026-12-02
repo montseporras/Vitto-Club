@@ -17,7 +17,7 @@
 - `GET /api/notificaciones`: el historial, con filtros y paginado.
 - `POST /api/notificaciones/:id/reenviar`: reenvía un correo que falló, en segundo plano.
 - `NotificationsService.enviar(...)`: el envío común. **13/11:** ya lo usan US-15, 47, 48 y 49 (promociones y proceso
-  diario); falta US-50.
+  diario) y US-50 (aviso de misiones, 02/12).
 - **13/11, misma rama:** promociones (`/promociones/*`, proceso de cada minuto) y el proceso diario de las 09:00 (aviso de
   puntos por vencer, uno por lote, y regalo de cumpleaños con auditoría `BIRTHDAY_BONUS_GRANTED`).
 - Todo es solo del Administrador (Cajero y Cliente reciben `403`).
@@ -27,8 +27,8 @@
 
 | # | Pendiente | Capa | Bloquea algo | Estado |
 |---|---|---|---|---|
-| N-1 | El logo en el correo | Backend | No | Sin decidir |
-| N-2 | La pantalla de US-14 (Configuración → Notificaciones) | Frontend | No | Sin empezar |
+| N-1 | El logo en el correo | Backend | No | ✅ Hecho el 02/12; falta verlo en Gmail y Outlook con una cuenta real de Resend |
+| N-2 | La pantalla de US-14 (Configuración → Notificaciones) | Frontend | No | ✅ Hecha (PR #40 y #41, ya en `develop`) |
 | N-3 | Decisiones de US-14 que hay que confirmar | Equipo | No | Por confirmar |
 | N-4 | Limitaciones conocidas | Backend | No | Informativo |
 | N-5 | Cómo usar `enviar` | Backend | US-15, 47, 48, 49, 50 | Guía |
@@ -36,6 +36,23 @@
 ---
 
 ## N-1. El logo en el correo
+
+> **02/12/2026: hecho (opción A), solo falta la prueba con una cuenta real.** El correo sale con `text` y `html`: el HTML
+> lleva el logo (`<img src="cid:logo">`), el mensaje y el pie fijo, y el logo viaja adjunto dentro del propio correo
+> (`attachments`, con `contentId`). Lo que se hizo, para que no se rehaga:
+> - `buildEmailHtml` (junto a `withFooter`, en `domain/notification-email.ts`): una función pura que escapa el texto, así lo que
+>   escribe el Administrador o trae una variable no puede meter HTML. Texto y HTML dicen lo mismo.
+> - Puerto `EmailLogo` (`domain/port/email-logo.ts`) y su adaptador `FileEmailLogo`, que lee `src/assets/logo-vitto.png` (el mismo
+>   archivo del PDF de estadísticas; Nest lo copia a `dist/assets`) una sola vez. Si no se puede leer, el correo queda `FAILED` con
+>   el motivo y no sale sin logo.
+> - `EmailMessage` suma `attachments`, y `ResendEmailSender` los manda. `NotificationsService.deliver` completa `text`, `html` y
+>   `attachments`: **`enviar` y el reenvío pasan por ahí**, así que los dos llevan el logo.
+> - Tests: unitarios de la función, del adaptador del logo, del adaptador de Resend y del servicio; los e2e de `notifications-send` ya
+>   comparan el HTML y el adjunto.
+> - **Falta:** ver el correo real en Gmail y en Outlook (ver `faltante-base-5.md`, B-1). Los clientes de correo son los que deciden si
+>   muestran una imagen inline, y eso no se puede probar sin una cuenta real de Resend.
+>
+> Lo que sigue es el análisis original, de antes de hacerlo.
 
 ### Qué es
 El contrato (§3.8.3) dice que cada correo "lleva el logo fijo de Vitto Club, el asunto y el mensaje con las
@@ -98,6 +115,9 @@ Sin asignar. Es de backend.
 ---
 
 ## N-2. La pantalla de US-14 (frontend)
+
+> **02/12/2026: hecha.** La pantalla de Configuración → Notificaciones (mensajes, historial y reenvío) y la de promociones llegaron
+> a `develop` con los PR #40 (US-14) y #41 (US-15). Lo de abajo es la guía original; sirve para revisar que cada criterio se cumpla.
 
 ### Qué es
 US-14 tiene criterios `[B+F]`: la parte `[F]` es la pantalla **Configuración → Notificaciones**. El backend
@@ -167,7 +187,7 @@ El contrato no las define; se tomaron para poder avanzar. Si alguien no está de
 
 | # | Decisión | Dónde está |
 |---|---|---|
-| 1 | **Un reenvío que también falló no se puede volver a reenviar.** El contrato dice "(y no se puede volver a reenviar)" pero no da el texto del error. Se responde `409 NOTIFICATION_NOT_RESENDABLE` con "Este correo ya se reenvió." | `NotificationsService.reenviar` |
+| 1 | **Un reenvío que también falló no se puede volver a reenviar.** El contrato dice "(y no se puede volver a reenviar)" pero no da el texto del error. **Decisión tomada a pedido de Montse (02/12):** se responde `409 NOTIFICATION_NOT_RESENDABLE` con "Este correo es un reenvío que falló y no se puede volver a reenviar." (antes decía "Este correo ya se reenvió."). **Falta llevarla al contrato** | `NotificationsService.reenviar` |
 | 2 | **Un asunto o mensaje con solo espacios cuenta como vacío** ("El asunto es obligatorio."). Y **no se recorta** el texto al guardar: si el Administrador deja espacios al principio o al final, se guardan | `parseMessageInput` en `domain/notification-messages.ts` |
 | 3 | **`{nombre}` es solo el nombre de pila** del cliente ("Hola Carolina"), no nombre y apellido. Aprobado por Montse | `NotificationsService.enviar` |
 | 4 | **Si una variable alarga el texto más que la columna** (asunto de 120, mensaje de 1.000), el correo sale **completo** pero lo registrado en el historial se **recorta** a ese largo, para que el registro no falle después de haber mandado el correo | `fitColumn` en `domain/notification-email.ts` |
@@ -201,7 +221,10 @@ Deni, o quien lleve el contrato, para confirmarlas o corregirlas.
    Se recupera con `npm run notifications:send`: es idempotente, no repite lo ya hecho. Un aviso de puntos por vencer
    que se perdió ese día igual sale al siguiente (la ventana es de 7 días); el regalo de cumpleaños del día perdido
    **no se hace solo** al día siguiente.
-7. **Plan gratuito de Resend:** 100 correos por día (día UTC) y 3.000 por mes. Una promoción a más clientes que eso
+7. **El aviso de misión (US-50) sale en segundo plano.** `POST /consumos` no espera a Resend: el listener de
+   `mission.completed` lo manda aparte. Si el servidor se reinicia justo entre el consumo y el envío, **ese correo se pierde
+   sin reintento** (la misión y el consumo quedan bien, y no hay fila en el historial). Aceptado por Montse el 02/12.
+8. **Plan gratuito de Resend:** 100 correos por día (día UTC) y 3.000 por mes. Una promoción a más clientes que eso
    deja los correos que pasan el tope como `FAILED` (se pueden reenviar a mano al día siguiente). Para producción,
    un plan pago. El envío real separa los correos con una pausa de 150 ms (límite de Resend: 10 por segundo).
 
@@ -247,7 +270,7 @@ await this.notificationsService.enviar({
 |---|---|---|---|
 | US-47, vencimiento de puntos ✅ | `POINTS_EXPIRING` | `lot:{id}` | `puntos` y `fecha` |
 | US-48, cumpleaños ✅ | `BIRTHDAY` | `birthday:{año}` | `puntos` (o, con 0 puntos, `textOverride` y sin variables) |
-| US-50, avance de misiones | `MISSION` | `mission:{id de customer_missions}` | `mision` |
+| US-50, avance de misiones ✅ | `MISSION` | `mission:{id de customer_missions}` | `mision` |
 | US-15 y US-49, promociones | `PROMOTION` | `promotion-send:{id}` | no lleva: se pasa `subject` y `body`, y solo se puede usar `{nombre}` |
 
 ### `textOverride` (solo lo usa US-48)

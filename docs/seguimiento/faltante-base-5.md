@@ -245,9 +245,9 @@ mejor qué necesita. Regla: **cada historia agrega los métodos que usa y nada m
 | US-14 | `notifications` | ✅ **Hecho (backend)** el 12/11 en la rama `notificacion`: plantillas, puntos de cumpleaños, envío común, reenvío e historial. Ver `notificaciones-pendientes.md` |
 | US-15 y US-49 | `notifications` (`PromotionSendRepository`) | ✅ **Hecho (backend)** el 13/11: enviar ahora y programar, cancelar, destinatarios y proceso de programados |
 | US-47, US-48 | `notifications` (+ `points`) | ✅ **Hecho (backend)** el 13/11: proceso diario de puntos por vencer y regalo de cumpleaños |
-| US-50 | `notifications` | Falta: el envío del aviso de misión (necesita US-30 de otra persona) |
+| US-50 | `notifications` | ✅ **Hecho (backend)** el 02/12: `MissionEventsListener` atiende `mission.completed` (de US-30) y manda el correo `MISSION`, en segundo plano y después del commit |
 | US-28 a US-33 | `missions` (`MissionRepository`, `CustomerMissionRepository`) | Misiones, asignación, avance, reclamo y fin de mes |
-| US-34 | `images` (desde `rewards`) | Subir, reemplazar y quitar la foto de una recompensa |
+| US-34 | `images` (desde `rewards`) | ✅ **Hecho (backend)** el 02/12: subir, reemplazar y quitar la foto de una recompensa (`PUT` y `DELETE /recompensas/:id/foto`) |
 | FOTO-PERFIL | `images` (desde `customers`) | La foto de perfil del Cliente |
 | US-51 a US-55 | `statistics` (`StatisticsRepository`) | Las métricas y el PDF |
 
