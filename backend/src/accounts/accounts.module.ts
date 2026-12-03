@@ -20,6 +20,10 @@ import { CustomerAccountCreationService } from './application/customer-account-c
 import { CustomerAccountSyncService } from './application/customer-account-sync.service.js';
 import { CustomerAccountRepository } from './domain/port/customer-account.repository.js';
 import { CustomerAccountPrismaRepository } from './infrastructure/customer-accounts.repository.js';
+import { CustomerAccountQueryService } from './application/customer-account-query.service.js';
+import { CustomerAccountDetailRepository } from './domain/port/customer-account-detail.repository.js';
+import { CustomerAccountDetailPrismaRepository } from './infrastructure/customer-account-detail.repository.js';
+import { CustomerAccountController } from './http/customer-account.controller.js';
 import { EmployeesModule } from '../employees/employees.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { AuditModule } from '../audit/audit.module.js';
@@ -34,9 +38,12 @@ import { PrismaTransactionRunner } from '../prisma/prisma-transaction-runner.js'
 // es por eventos (EmployeeEventsListener), no por import circular.
 @Module({
   imports: [EmployeesModule, CustomersModule, AuditModule],
-  controllers: [AccountsController, CustomerRegistrationController, MyAccountController],
+  controllers: [AccountsController, CustomerRegistrationController, MyAccountController, CustomerAccountController],
   providers: [
     AccountsService,
+    // CTA-CLI: consulta de la cuenta de acceso de un cliente
+    CustomerAccountQueryService,
+    { provide: CustomerAccountDetailRepository, useClass: CustomerAccountDetailPrismaRepository },
     // SCRUM-160: registro de clientes (servicio y repositorio propios, aparte del ABMC de usuarios)
     CustomerRegistrationService,
     // US-17-AJ: cuenta del cliente dado de alta por el Cajero o el Administrador (evento customer.created)
