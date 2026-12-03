@@ -8,7 +8,7 @@ import type { RedemptionCustomer } from '../../domain/port/redemption.repository
 // - Cliente: sin customer, origin, confirmedBy, resolvedBy ni balanceBefore/balanceAfter, y con
 //   canCancel (§3.6.2 "Lo ve el Cliente", CA-45.2). El Cliente nunca ve qué empleado lo resolvió.
 
-export type RedemptionRewardDto = { id: number; name: string; points: number };
+export type RedemptionRewardDto = { id: number; name: string; points: number; photoUrl: string | null };
 
 export type RedemptionCustomerDto = {
   id: number;
@@ -53,11 +53,12 @@ export type CustomerRedemptionDto = {
   canCancel: boolean;
 };
 
-// Snapshot de la recompensa al confirmar (nombre y puntos)
+// Snapshot de la recompensa al confirmar (nombre y puntos) y su foto actual (S5 §3.5.2)
 const rewardOf = (redemption: Redemption): RedemptionRewardDto => ({
   id: redemption.getRewardId(),
   name: redemption.getRewardName(),
   points: redemption.getPoints(),
+  photoUrl: redemption.getRewardPhotoUrl(),
 });
 
 // null si nadie lo resolvió todavía o si lo canceló el Cliente; Sistema si no hay cuenta

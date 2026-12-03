@@ -159,7 +159,7 @@ describe('Confirmar canje (e2e, US-40)', () => {
       );
       expect(redemption).toMatchObject({
         status: 'CONFIRMED',
-        reward: { id: reward.id, name: 'Medialunas x3', points: 150 },
+        reward: { id: reward.id, name: 'Medialunas x3', points: 150, photoUrl: null },
         resolvedAt: null,
         rejectionReason: null,
         canCancel: true,
@@ -465,7 +465,7 @@ describe('Confirmar canje (e2e, US-40)', () => {
             documentType: 'DNI',
             documentNumber: '30111222',
           },
-          reward: { id: reward.id, name: 'Desayuno completo', points: 400 },
+          reward: { id: reward.id, name: 'Desayuno completo', points: 400, photoUrl: null },
           resolvedAt: null,
           resolvedBy: null,
           rejectionReason: null,

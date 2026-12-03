@@ -42,6 +42,8 @@ export type RedemptionProps = {
   // Solo en USED
   balanceBefore: number | null;
   balanceAfter: number | null;
+  // S5 §3.5.2: foto ACTUAL de la recompensa (no es parte del snapshot); la trae el repositorio con un join
+  rewardPhotoUrl?: string | null;
 };
 
 export class Redemption {
@@ -87,6 +89,10 @@ export class Redemption {
 
   getRewardName(): string {
     return this.props.rewardName;
+  }
+
+  getRewardPhotoUrl(): string | null {
+    return this.props.rewardPhotoUrl ?? null;
   }
 
   getPoints(): number {

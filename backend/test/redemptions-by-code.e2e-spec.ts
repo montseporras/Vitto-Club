@@ -160,6 +160,18 @@ describe('Canjes por código (e2e, US-41)', () => {
     request(app.getHttpServer()).get(`/api/canjes/${encodeURIComponent(path)}`).set(headers);
 
   describe('buscar (CA-41.1)', () => {
+    it('S5 §3.5.2: el canje trae la foto actual de la recompensa', async () => {
+      const s = await seed();
+      await prisma.reward.update({
+        where: { id: s.cafe.id },
+        data: { photoUrl: 'https://images.fake.test/cafe.jpg', photoPublicId: 'vitto-club/rewards/cafe' },
+      });
+
+      const res = await get('K7MP2X', cashierHeaders(s)).expect(200);
+
+      expect(res.body.reward.photoUrl).toBe('https://images.fake.test/cafe.jpg');
+    });
+
     it('devuelve el canje completo con el cliente y su tipo de documento reales', async () => {
       const s = await seed();
 
@@ -168,7 +180,7 @@ describe('Canjes por código (e2e, US-41)', () => {
       expect(res.body).toMatchObject({
         code: 'K7MP2X',
         status: 'CONFIRMED',
-        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150 },
+        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150, photoUrl: null },
         customer: {
           id: s.carolina.id,
           firstName: 'Carolina',

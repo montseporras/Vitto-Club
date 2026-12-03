@@ -62,7 +62,10 @@ function expirationFilterWhere(filter: RedemptionExpirationFilter): Prisma.Redem
   return {};
 }
 
-export function toDomain(record: PrismaRedemptionRecord): Redemption {
+// S5 §3.5.2: la foto viaja en las respuestas de canjes; la de una dada de baja se sigue mostrando
+const REWARD_PHOTO = { reward: { select: { photoUrl: true } } } as const;
+
+export function toDomain(record: PrismaRedemptionRecord & { reward?: { photoUrl: string | null } }): Redemption {
   return Redemption.reconstruct({
     id: record.id,
     code: record.code,
@@ -82,6 +85,7 @@ export function toDomain(record: PrismaRedemptionRecord): Redemption {
     rejectionReason: record.rejectionReason,
     balanceBefore: record.balanceBefore,
     balanceAfter: record.balanceAfter,
+    rewardPhotoUrl: record.reward?.photoUrl ?? null,
   });
 }
 
@@ -109,6 +113,7 @@ export class RedemptionsPrismaRepository implements RedemptionRepository {
         createdAt: data.createdAt,
         expiresAt: data.expiresAt,
       },
+      include: REWARD_PHOTO,
     });
     return toDomain(record);
   }
@@ -119,7 +124,7 @@ export class RedemptionsPrismaRepository implements RedemptionRepository {
   }
 
   async findByCode(code: string): Promise<Redemption | null> {
-    const record = await this.prisma.redemption.findUnique({ where: { code } });
+    const record = await this.prisma.redemption.findUnique({ where: { code }, include: REWARD_PHOTO });
     return record ? toDomain(record) : null;
   }
 
@@ -199,6 +204,7 @@ export class RedemptionsPrismaRepository implements RedemptionRepository {
     const records = await this.prisma.redemption.findMany({
       where: { id: { in: locked.map((row) => row.id) } },
       orderBy: { id: 'asc' },
+      include: REWARD_PHOTO,
     });
     return records.map(toDomain);
   }
@@ -240,7 +246,7 @@ export class RedemptionsPrismaRepository implements RedemptionRepository {
       ...createdAtWhere(query),
     };
     const [records, total] = await Promise.all([
-      this.prisma.redemption.findMany({ where, orderBy: orderByCreatedAt(query), ...pageOf(query) }),
+      this.prisma.redemption.findMany({ where, orderBy: orderByCreatedAt(query), ...pageOf(query), include: REWARD_PHOTO }),
       this.prisma.redemption.count({ where }),
     ]);
     return { items: records.map(toDomain), total };
@@ -250,6 +256,7 @@ export class RedemptionsPrismaRepository implements RedemptionRepository {
     const records = await this.prisma.redemption.findMany({
       where: { customerId, status: 'CONFIRMED', expiresAt: { gt: now } },
       orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
+      include: REWARD_PHOTO,
     });
     return records.map(toDomain);
   }
@@ -269,7 +276,7 @@ export class RedemptionsPrismaRepository implements RedemptionRepository {
         where,
         orderBy: orderByCreatedAt(query),
         ...pageOf(query),
-        include: { customer: { select: CUSTOMER_SELECT } },
+        include: { customer: { select: CUSTOMER_SELECT }, ...REWARD_PHOTO },
       }),
       this.prisma.redemption.count({ where }),
     ]);
@@ -295,7 +302,7 @@ export class RedemptionsPrismaRepository implements RedemptionRepository {
   }
 
   private async findById(id: number): Promise<Redemption | null> {
-    const record = await this.prisma.redemption.findUnique({ where: { id } });
+    const record = await this.prisma.redemption.findUnique({ where: { id }, include: REWARD_PHOTO });
     return record ? toDomain(record) : null;
   }
 }
