@@ -224,7 +224,7 @@ describe('Rechazar y cancelar canjes (e2e, US-43)', () => {
           createdAt: stored.createdAt.toISOString(),
           expiresAt: stored.expiresAt.toISOString(),
           status: 'REJECTED',
-          reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150 },
+          reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150, photoUrl: null },
           customer: {
             id: s.carolina.id,
             firstName: 'Carolina',
@@ -380,7 +380,7 @@ describe('Rechazar y cancelar canjes (e2e, US-43)', () => {
           createdAt: stored.createdAt.toISOString(),
           expiresAt: stored.expiresAt.toISOString(),
           status: 'CANCELLED',
-          reward: { id: s.licuado.id, name: 'Licuado', points: 200 },
+          reward: { id: s.licuado.id, name: 'Licuado', points: 200, photoUrl: null },
           resolvedAt: expect.stringMatching(ISO_INSTANT),
           rejectionReason: null,
           canCancel: false,
