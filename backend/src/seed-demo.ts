@@ -8,6 +8,10 @@ import {
   consumptionVoidedEntry,
   customerCreatedEntry,
   customerDeactivatedEntry,
+  missionCompletedEntry,
+  missionCreatedEntry,
+  missionRewardClaimedEntry,
+  missionsExpiredEntry,
   pointsAdjustedEntry,
   pointsExpiredEntry,
   redemptionConfirmedEntry,
@@ -20,6 +24,8 @@ import {
   type LoyaltyConfigSnapshot,
 } from './audit/domain/audit-entries.js';
 import type { AuditEntryInput } from './audit/domain/audit-entry.js';
+import { advanceProgress, incrementFor, meetsCondition, revertProgress } from './missions/domain/mission-progress.js';
+import { argentinaMonthStart, toArgentinaParts, toArgentinaWeekdayAndTime } from './shared/time/argentina-date.js';
 
 // Datos de demostración para la presentación de regularidad. SOLO desarrollo.
 //   1) npx prisma migrate reset   (con SEED_DEMO_DATA=false en .env: el seed base crea solo el Administrador)
@@ -151,7 +157,7 @@ type Lot = {
   expiresAt: Date;
   status: LotStatus;
 };
-type Cons = { id: number; code: string; amount: number; total: number; status: 'REGISTERED' | 'VOIDED'; lot: Lot };
+type Cons = { id: number; code: string; amount: number; total: number; status: 'REGISTERED' | 'VOIDED'; lot: Lot; at: Date };
 type Cust = {
   firstName: string;
   lastName: string;
@@ -195,6 +201,49 @@ const snap = (c: Cust): CustomerSnapshot => ({
   phone: c.phone,
   dateOfBirth: c.birth,
 });
+
+// ---------------------------------------------------------------------------------------------
+// Misiones (Sprint 5)
+// ---------------------------------------------------------------------------------------------
+type MissionDef = {
+  name: string;
+  description: string;
+  objectiveType: 'CONSUMPTION_COUNT' | 'CONSUMPTION_AMOUNT';
+  target: number;
+  daysOfWeek: number[] | null;
+  timeFrom: string | null;
+  timeTo: string | null;
+  rewardPoints: number | null;
+};
+type Mission = MissionDef & { id: number };
+type Assignment = {
+  id: number;
+  mission: Mission;
+  c: Cust;
+  period: string;
+  progress: number;
+  status: 'IN_PROGRESS' | 'COMPLETED' | 'CLAIMED' | 'EXPIRED';
+};
+
+const MISSIONS: MissionDef[] = [
+  { name: 'Vení 3 veces', description: 'Tres consumos en el mes.', objectiveType: 'CONSUMPTION_COUNT', target: 3, daysOfWeek: null, timeFrom: null, timeTo: null, rewardPoints: 50 },
+  { name: 'Sumá $20.000', description: 'Llegá a $20.000 en consumos durante el mes.', objectiveType: 'CONSUMPTION_AMOUNT', target: 20_000, daysOfWeek: null, timeFrom: null, timeTo: null, rewardPoints: 100 },
+  { name: 'Brunch de domingo', description: 'Vení un domingo a la mañana.', objectiveType: 'CONSUMPTION_COUNT', target: 1, daysOfWeek: [7], timeFrom: '09:00', timeTo: '13:00', rewardPoints: null },
+];
+
+// "YYYY-MM" en hora de Argentina, y el instante en que empieza ese mes
+const monthOf = (date: Date): string => {
+  const { year, month } = toArgentinaParts(date);
+  return `${year}-${String(month).padStart(2, '0')}`;
+};
+const monthStart = (offset: number): Date => {
+  const { year, month } = toArgentinaParts(NOW);
+  return argentinaMonthStart(year, month + offset);
+};
+const CURRENT_MONTH = monthOf(NOW);
+const PREVIOUS_MONTH = monthOf(monthStart(-1));
+const periodDate = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
+const timeOfDay = (time: string | null) => (time === null ? null : new Date(`1970-01-01T${time}:00.000Z`));
 
 // ---------------------------------------------------------------------------------------------
 // Programa
@@ -481,6 +530,22 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
     departed.push(makeCustomer(first, last, null, daysAgo(between(120, 175)), { active: false }));
   }
 
+  // Personajes de las misiones: sus consumos caen siempre dentro del mes en curso ----------------
+  const thisMonth = (fraction: number): Date => {
+    const start = monthStart(0).getTime();
+    return new Date(start + (NOW.getTime() - minutes(40) - start) * fraction);
+  };
+  const missionRegular = (firstName: string, lastName: string, amounts: number[]): Cust => {
+    const dates = amounts.map((_, i) => thisMonth((i + 1) / (amounts.length + 1)));
+    const c = makeCustomer(firstName, lastName, null, new Date(dates[0].getTime() - minutes(5)), { account: true });
+    amounts.forEach((amount, i) => events.push({ at: dates[i], c, kind: 'CONS', amount, by: cashiers[i % cashiers.length] }));
+    return c;
+  };
+  // Paula: completa "Vení 3 veces" y la deja sin reclamar, para reclamarla en vivo
+  const paula = missionRegular('Paula', 'Mendoza', [4_000, 4_000, 4_000]);
+  // Tomás: va 2 de 3; con un consumo más en Caja la completa en vivo
+  const tomas = missionRegular('Tomás', 'Aráoz', [5_000, 5_000]);
+
   // ----- Alta de clientes y cuentas ----------------------------------------------------------
   for (const c of customers) {
     const row = await tx.customer.create({
@@ -569,9 +634,142 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
 
   const stats = { consumptions: 0, voids: 0, adjustments: 0, redemptions: { USED: 0, EXPIRED: 0, REJECTED: 0, CANCELLED: 0 } };
 
+  // ----- Misiones: rigen desde el mes anterior y se repiten -----------------------------------
+  const missionsFrom = new Date(monthStart(-1).getTime() + minutes(9 * 60));
+  const missions: Mission[] = [];
+  for (const [i, def] of MISSIONS.entries()) {
+    const createdAt = new Date(missionsFrom.getTime() + minutes(i * 3));
+    const row = await tx.mission.create({
+      data: {
+        name: def.name, description: def.description, objectiveType: def.objectiveType, target: def.target,
+        daysOfWeek: def.daysOfWeek ?? [], timeFrom: timeOfDay(def.timeFrom), timeTo: timeOfDay(def.timeTo),
+        rewardPoints: def.rewardPoints, startMonth: periodDate(PREVIOUS_MONTH), createdAt, updatedAt: createdAt,
+      },
+    });
+    missions.push({ ...def, id: row.id });
+    await audit(missionCreatedEntry(byEmployee(admin), { ...def, startMonth: PREVIOUS_MONTH, endMonth: null }), createdAt);
+  }
+  const messageTemplate = await tx.notificationTemplate.findUniqueOrThrow({ where: { type: 'MISSION' } });
+  const assignments = new Map<string, Assignment>();
+  const missionPoints = new Map<Cust, number>();
+
+  // Lo que pasa solo en una fecha (reclamos y fin de mes), intercalado con los eventos por orden
+  const scheduled: { at: Date; run: (at: Date) => Promise<void> }[] = [];
+  const runScheduled = async (upTo: Date) => {
+    scheduled.sort((a, b) => a.at.getTime() - b.at.getTime());
+    while (scheduled.length > 0 && scheduled[0].at.getTime() <= upTo.getTime()) {
+      const next = scheduled.shift()!;
+      await next.run(next.at);
+      scheduled.sort((a, b) => a.at.getTime() - b.at.getTime());
+    }
+  };
+
+  // Réplica de PointsService.acreditarBonificacion: cancela la deuda, crea lote y NO suma al nivel
+  const claim = async (a: Assignment, at: Date, claimedBy: 'CUSTOMER' | 'SYSTEM') => {
+    const points = a.mission.rewardPoints!;
+    const c = a.c;
+    await expireDue(c, at);
+    const toCredit = Math.max(0, points - c.debt);
+    c.debt = Math.max(0, c.debt - points);
+    const lot = toCredit > 0 ? await createLot(c, toCredit, at, null) : null;
+    c.balance += points;
+    a.status = 'CLAIMED';
+    missionPoints.set(c, (missionPoints.get(c) ?? 0) + points);
+    await tx.customerMission.update({ where: { id: a.id }, data: { status: 'CLAIMED', claimedAt: at, claimedBy } });
+    await tx.pointsMovement.create({
+      data: {
+        customerId: c.id, lotId: lot?.id ?? null, customerMissionId: a.id, type: 'MISSION_REWARD', points,
+        balanceAfter: c.balance, performedByAccountId: null, performedByName: 'Sistema', createdAt: at,
+      },
+    });
+    await audit(missionRewardClaimedEntry(snap(c), { missionName: a.mission.name, points, balanceAfter: c.balance, claimedBy }), at);
+  };
+
+  // Fin del mes anterior (00:10 del día 1): lo que sigue en progreso vence; lo completado se reclama solo
+  scheduled.push({
+    at: new Date(monthStart(0).getTime() + minutes(10)),
+    run: async (at) => {
+      let expired = 0;
+      let claimed = 0;
+      for (const a of assignments.values()) {
+        if (a.period !== PREVIOUS_MONTH) continue;
+        if (a.status === 'IN_PROGRESS') {
+          a.status = 'EXPIRED';
+          expired++;
+          await tx.customerMission.update({ where: { id: a.id }, data: { status: 'EXPIRED', expiredAt: at, expirationReason: 'Fin de mes' } });
+        } else if (a.status === 'COMPLETED' && a.mission.rewardPoints !== null) {
+          claimed++;
+          await claim(a, at, 'SYSTEM');
+        }
+      }
+      if (expired + claimed > 0) await audit(missionsExpiredEntry({ periods: [PREVIOUS_MONTH], expired, claimed }), at);
+    },
+  });
+
+  // Réplica de MissionsProgressService.registrarAvance. Joaquín queda afuera: su historia es el saldo negativo
+  const advanceMissions = async (c: Cust, amount: number, at: Date) => {
+    const period = monthOf(at);
+    if (c === joaquin || at.getTime() < missionsFrom.getTime() || (period !== PREVIOUS_MONTH && period !== CURRENT_MONTH)) return;
+    const { weekday, time } = toArgentinaWeekdayAndTime(at);
+    for (const mission of missions) {
+      const key = `${mission.id}|${c.id}|${period}`;
+      let a = assignments.get(key);
+      if (!a) {
+        const row = await tx.customerMission.create({
+          data: {
+            missionId: mission.id, customerId: c.id, period: periodDate(period), objectiveType: mission.objectiveType,
+            target: mission.target, daysOfWeek: mission.daysOfWeek ?? [], timeFrom: timeOfDay(mission.timeFrom),
+            timeTo: timeOfDay(mission.timeTo), rewardPoints: mission.rewardPoints, progress: 0, status: 'IN_PROGRESS',
+          },
+        });
+        a = { id: row.id, mission, c, period, progress: 0, status: 'IN_PROGRESS' };
+        assignments.set(key, a);
+      }
+      if (a.status !== 'IN_PROGRESS' || !meetsCondition(mission, weekday, time)) continue;
+      const next = advanceProgress(a.progress, mission.target, incrementFor(mission.objectiveType, amount));
+      a.progress = next.progress;
+      if (next.completed) a.status = 'COMPLETED';
+      await tx.customerMission.update({
+        where: { id: a.id },
+        data: { progress: next.progress, ...(next.completed ? { status: 'COMPLETED' as const, completedAt: at } : {}) },
+      });
+      if (!next.completed) continue;
+
+      await audit(missionCompletedEntry(snap(c), { name: mission.name, objectiveType: mission.objectiveType, target: mission.target, period }), at);
+      const replace = (text: string) => text.split('{nombre}').join(c.firstName).split('{mision}').join(mission.name);
+      await tx.notification.create({
+        data: {
+          type: 'MISSION', channel: 'EMAIL', recipient: c.email, customerId: c.id,
+          subject: replace(messageTemplate.subject), body: replace(messageTemplate.body),
+          status: 'SKIPPED', dedupeKey: `mission:${a.id}`, createdAt: at,
+        },
+      });
+      // Parte de los clientes con cuenta la reclama al rato. Paula no: se reclama en vivo
+      if (mission.rewardPoints !== null && c.hasAccount && c !== paula && rng() < 0.6) {
+        const done = a;
+        const claimAt = new Date(at.getTime() + minutes(between(30, 40 * 60)));
+        if (claimAt.getTime() < NOW.getTime()) {
+          scheduled.push({ at: claimAt, run: async (when) => { if (done.status === 'COMPLETED') await claim(done, when, 'CUSTOMER'); } });
+        }
+      }
+    }
+  };
+
+  // Réplica de revertirAvance (S5-21): solo las del mes del consumo que sigan en progreso
+  const revertMissions = async (c: Cust, consumption: Cons) => {
+    const period = monthOf(consumption.at);
+    const { weekday, time } = toArgentinaWeekdayAndTime(consumption.at);
+    for (const a of assignments.values()) {
+      if (a.c !== c || a.period !== period || a.status !== 'IN_PROGRESS' || !meetsCondition(a.mission, weekday, time)) continue;
+      a.progress = revertProgress(a.progress, incrementFor(a.mission.objectiveType, consumption.amount));
+      await tx.customerMission.update({ where: { id: a.id }, data: { progress: a.progress } });
+    }
+  };
+
   events.sort((a, b) => a.at.getTime() - b.at.getTime());
   for (const ev of events) {
     const { c, at } = ev;
+    await runScheduled(at);
     await expireDue(c, at);
 
     if (ev.kind === 'CONS') {
@@ -597,7 +795,7 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
         },
       });
       const code = codeFor(row.id);
-      c.cons.push({ id: row.id, code, amount: ev.amount, total, status: 'REGISTERED', lot });
+      c.cons.push({ id: row.id, code, amount: ev.amount, total, status: 'REGISTERED', lot, at });
       await audit(
         consumptionRegisteredEntry(byEmployee(ev.by), snap(c), {
           code, amount: ev.amount, baseAmount: BASE_AMOUNT, pointsAwarded: POINTS_AWARDED,
@@ -606,6 +804,7 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
         at,
       );
       stats.consumptions++;
+      await advanceMissions(c, ev.amount, at);
     }
 
     if (ev.kind === 'VOID') {
@@ -639,6 +838,7 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
         at,
       );
       stats.voids++;
+      await revertMissions(c, target);
     }
 
     if (ev.kind === 'ADJ') {
@@ -720,6 +920,35 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
     }
   }
 
+  await runScheduled(NOW);
+
+  // ----- Promociones: una enviada y una programada ------------------------------------------------
+  const sentAt = daysAgo(1, 11);
+  const recipients = customers.filter((c) => c.active && c.createdAt.getTime() < sentAt.getTime());
+  const promo = {
+    subject: 'Este viernes, pizza libre',
+    body: 'Hola {nombre}: todos los viernes de 20:00 a 23:30, pizza libre para toda la mesa.',
+  };
+  const sent = await tx.promotionSend.create({
+    data: { ...promo, status: 'SENT', sentAt, recipients: recipients.length, createdByEmployeeId: admin.id, createdAt: sentAt },
+  });
+  for (const c of recipients) {
+    await tx.notification.create({
+      data: {
+        type: 'PROMOTION', channel: 'EMAIL', recipient: c.email, customerId: c.id, promotionSendId: sent.id,
+        subject: promo.subject, body: promo.body.split('{nombre}').join(c.firstName), status: 'SKIPPED',
+        dedupeKey: `promotion-send:${sent.id}`, createdAt: sentAt,
+      },
+    });
+  }
+  await tx.promotionSend.create({
+    data: {
+      subject: 'Merienda buffet de los domingos',
+      body: 'Hola {nombre}: los domingos de 16:00 a 19:00 te esperamos con la merienda buffet.',
+      status: 'SCHEDULED', scheduledAt: new Date(NOW.getTime() + days(20)), createdByEmployeeId: admin.id, createdAt: NOW,
+    },
+  });
+
   // Vencimiento diario hasta hoy, para todos
   for (const c of customers) await expireDue(c, NOW);
 
@@ -732,7 +961,8 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
   for (const r of rewards) await tx.reward.update({ where: { id: r.id }, data: { usedCount: r.usedCount } });
 
   // ----- Verificación y resumen --------------------------------------------------------------
-  await verify(tx, stats, counters, { martina, lucas, joaquin, sofia, camila, nicolas });
+  const lucasMissionPoints = missionPoints.get(lucas) ?? 0;
+  await verify(tx, stats, counters, { martina, lucas, joaquin, sofia, camila, nicolas, paula, tomas }, lucasMissionPoints);
 }
 
 async function verify(
@@ -740,6 +970,7 @@ async function verify(
   stats: { consumptions: number; voids: number; adjustments: number; redemptions: Record<string, number> },
   counters: { skipped: string[]; redemptionCodes: string[] },
   who: Record<string, Cust>,
+  lucasMissionPoints: number,
 ): Promise<void> {
   const q = <T>(sql: Prisma.Sql) => tx.$queryRaw<T[]>(sql);
 
@@ -774,6 +1005,9 @@ async function verify(
     SELECT 'movimientos de puntos', COUNT(*) FROM points_movements UNION ALL
     SELECT 'recompensas', COUNT(*) FROM rewards UNION ALL
     SELECT 'canjes', COUNT(*) FROM redemptions UNION ALL
+    SELECT 'misiones', COUNT(*) FROM missions UNION ALL
+    SELECT 'misiones de clientes', COUNT(*) FROM customer_missions UNION ALL
+    SELECT 'notificaciones', COUNT(*) FROM notifications UNION ALL
     SELECT 'auditoría', COUNT(*) FROM audit_logs`);
 
   console.log('\n=== Resumen ===');
@@ -807,7 +1041,42 @@ async function verify(
   if (!onlyJoaquin) failed = true;
   const expect = (label: string, ok: boolean) => { console.log(`  ${ok ? 'OK ' : 'MAL'} ${label}`); if (!ok) failed = true; };
   expect('Martina: saldo 0 y sin consumos', who.martina.balance === 0 && who.martina.cons.length === 0);
-  expect('Lucas: saldo 480 (Plata)', who.lucas.balance === 480 && who.lucas.lifetime === 480);
+  expect(`Lucas: 480 acumulados (Plata) y saldo 480 + ${lucasMissionPoints} de misiones`, who.lucas.balance === 480 + lucasMissionPoints && who.lucas.lifetime === 480);
+
+  // Misiones
+  const byStatus = await q<{ period: string; status: string; n: bigint }>(Prisma.sql`
+    SELECT to_char(period, 'YYYY-MM') AS period, status::text AS status, COUNT(*) AS n
+    FROM customer_missions GROUP BY 1, 2 ORDER BY 1, 2`);
+  console.log('  misiones por mes y estado: ' + byStatus.map((r) => `${r.period} ${r.status} ${r.n}`).join(' · '));
+  const openPast = await q<{ n: bigint }>(Prisma.sql`
+    SELECT COUNT(*) AS n FROM customer_missions
+    WHERE period < ${periodDate(CURRENT_MONTH)} AND (status = 'IN_PROGRESS' OR (status = 'COMPLETED' AND reward_points IS NOT NULL))`);
+  expect('mes anterior cerrado (nada en progreso ni sin reclamar)', Number(openPast[0].n) === 0);
+  const unpaid = await q<{ n: bigint }>(Prisma.sql`
+    SELECT COUNT(*) AS n FROM customer_missions cm
+    WHERE (cm.status = 'CLAIMED') <> EXISTS (SELECT 1 FROM points_movements m WHERE m.customer_mission_id = cm.id AND m.points = cm.reward_points)`);
+  expect('cada recompensa reclamada tiene su movimiento', Number(unpaid[0].n) === 0);
+
+  // El avance en progreso del mes coincide con los consumos registrados que cumplen la condición
+  const open = await tx.customerMission.findMany({ where: { status: 'IN_PROGRESS', period: periodDate(CURRENT_MONTH) } });
+  const registered = await tx.consumption.findMany({ where: { status: 'REGISTERED', createdAt: { gte: monthStart(0) } } });
+  const hhmm = (d: Date | null) => (d === null ? null : d.toISOString().slice(11, 16));
+  const wrong = open.filter((a) => {
+    const condition = { daysOfWeek: a.daysOfWeek.length > 0 ? a.daysOfWeek : null, timeFrom: hhmm(a.timeFrom), timeTo: hhmm(a.timeTo) };
+    const total = registered
+      .filter((x) => x.customerId === a.customerId)
+      .filter((x) => { const at = toArgentinaWeekdayAndTime(x.createdAt); return meetsCondition(condition, at.weekday, at.time); })
+      .reduce((sum, x) => sum + incrementFor(a.objectiveType, Number(x.amount)), 0);
+    return Number(a.progress) !== Math.min(Number(a.target), total);
+  });
+  expect(`avance del mes igual a los consumos (${open.length} en progreso)`, wrong.length === 0);
+
+  const veni = async (c: Cust) =>
+    tx.customerMission.findFirst({ where: { customerId: c.id, period: periodDate(CURRENT_MONTH), mission: { name: 'Vení 3 veces' } } });
+  const ofPaula = await veni(who.paula);
+  expect('Paula: "Vení 3 veces" completada y sin reclamar', ofPaula?.status === 'COMPLETED');
+  const ofTomas = await veni(who.tomas);
+  expect('Tomás: "Vení 3 veces" en 2 de 3', ofTomas?.status === 'IN_PROGRESS' && Number(ofTomas.progress) === 2);
   expect('Sofía: Oro con 1.250 acumulados y saldo ≥ 600', who.sofia.lifetime === 1250 && who.sofia.balance >= 600);
   expect('Camila: 280 acumulados', who.camila.lifetime === 280);
   if (failed) throw new Error('Falló una verificación: se deshace todo (no queda nada cargado).');
