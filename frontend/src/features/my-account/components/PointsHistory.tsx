@@ -33,6 +33,10 @@ const customerMovementText = (movement: CustomerPointsMovement) => {
       return `Se vencieron ${amount} pts`
     case 'REDEMPTION':
       return `Canjeaste ${movement.description.replace(/^Canje:\s*/, '')}`
+    case 'MISSION_REWARD':
+      return `Ganaste ${amount} pts por la misión ${movement.description.replace(/^Recompensa de misión:\s*/, '')}`
+    case 'BIRTHDAY_BONUS':
+      return `Te regalamos ${amount} pts por tu cumpleaños`
   }
 }
 

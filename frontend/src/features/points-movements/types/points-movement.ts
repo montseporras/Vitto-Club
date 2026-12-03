@@ -6,6 +6,8 @@ export type PointsMovementType =
   | 'MANUAL_ADJUSTMENT'
   | 'EXPIRATION'
   | 'REDEMPTION'
+  | 'MISSION_REWARD'
+  | 'BIRTHDAY_BONUS'
 
 export type PointsLotStatus = 'ACTIVE' | 'CONSUMED' | 'EXPIRED' | 'VOIDED'
 
