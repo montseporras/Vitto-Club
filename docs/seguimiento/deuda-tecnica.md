@@ -32,7 +32,7 @@ está en [estado actual](./estado-actual.md#lo-que-falta-o-no-coincide-con-los-c
 | Verificación de email al registrarse | | Pendiente (D-19) |
 | El Administrador inicial: quien corre el seed conoce su contraseña | Ya la puede cambiar desde `PATCH /mi-cuenta/password`. La pantalla de "Mi perfil" de empleados no existe (D-08) | Parcial |
 | Limpieza de sesiones vencidas | La tabla `sessions` crece | Pendiente (D-19) |
-| `npm audit` avisa vulnerabilidades en dependencias | No se revisaron | Pendiente (D-19) |
+| `npm audit` avisa vulnerabilidades en dependencias | 03/12: `npm audit fix` sin saltos de versión mayor. Frontend sin avisos; backend, 26 sin críticos (de `jest`, `prisma` y `@nestjs/mau`) | Parcial (D-19) |
 
 ## Backend
 
@@ -49,14 +49,14 @@ está en [estado actual](./estado-actual.md#lo-que-falta-o-no-coincide-con-los-c
 | `loyalty` sin `updatedBy` | El actor queda en la auditoría (módulo Configuración) | ✅ Resuelto por US-56 |
 | Anular un consumo con el lote ya vencido convierte todo en deuda (doble pérdida) | `points.service.ts`, `points-lot.ts` | Pendiente de decisión (D-06) |
 | Un consumo que da 0 puntos | ✅ Resuelto el 12/11: se registra sin dejar movimiento, también al anularlo (opción a, decisión tomada a pedido de Montse; falta llevarla al contrato) | ✅ Resuelto (D-07) |
-| Comentarios de `schema.prisma` que mencionan `CHECK` de la §3.12 | El trigger de solo inserción y los `CHECK` `points <> 0` y "motivo en `MANUAL_ADJUSTMENT`" de `points_movements` existen desde ARRASTRE-S4. **Siguen sin existir** los `CHECK` de las otras tablas (A-03) | Pendiente (A-03, parcial) |
+| Comentarios de `schema.prisma` que mencionan `CHECK` de la §3.12 | Los `CHECK` existen todos desde la migración `sprint5_s3_checks` (03/12) | ✅ Resuelto (A-03) |
 | Evento `customer.document-changed`, su listener en `accounts` y `forbiddenField` | ✅ **Borrados el 14/11 (ARRASTRE-S4, A4-12):** quedaron sin emisor tras D-03 (nadie edita el documento). Queda sin uso `replaceInitialPasswordHash` (puerto y repositorio de cuentas de clientes) | Parcial |
 
 ## Infraestructura y proceso
 
 | Ítem | Detalle | Estado |
 |---|---|---|
-| No hay CI | Los tests corren solo en local | Vigente |
+| CI | `.github/workflows/ci.yml` corre lint, unitarios y build. Los e2e no corren en el CI: siguen en local | ✅ Resuelto (03/12, S5-30) |
 | Rewrite de Vercel hacia Render para que la cookie del refresh token sea de primera parte | El frontend confirmó que se puede; falta crear los proyectos y el `vercel.json` | Sin verificar |
 | Variables en producción: `NODE_ENV=production`, `JWT_SECRET` propio de 32+ caracteres, `BCRYPT_COST` | Sin `NODE_ENV=production` la cookie no sale `Secure` | Sin verificar |
 | Quién corre el seed del Administrador contra Neon | "Falta definir quién tiene acceso" | Sin definir |

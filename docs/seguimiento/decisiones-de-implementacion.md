@@ -1,4 +1,4 @@
-# Decisiones de implementación (Sprints 3 y 4)
+# Decisiones de implementación (Sprints 3, 4 y 5)
 
 > **Para qué es este archivo.** Junta en un solo lugar las decisiones, aclaraciones y huecos que cada
 > persona dejó anotados al programar su historia. Sale de las 13 notas `documentation-updates-*.md` que
@@ -275,6 +275,17 @@ que **no** está ahí.
 - **Modales:** ✅ desde el 14/11 (A4-13) todos cierran con Escape; `Modal` no lo hace por sí solo, cada modal suma su listener (ver `deuda-tecnica.md`).
 
 ---
+
+## Sprint 5: decisiones del 03/12/2026
+
+Tomadas a pedido de Magali. Si el equipo quiere que valgan como regla, hay que llevarlas al contrato.
+
+| Tema | Decisión |
+|---|---|
+| Textos del Cliente para `MISSION_REWARD` y `BIRTHDAY_BONUS` | Los arma el frontend en el historial de puntos; la `description` del backend es la misma para todos los roles |
+| Foto en las respuestas de canjes | `reward.photoUrl` es la foto **actual** de la recompensa, no una copia del momento del canje |
+| Paginado de Misiones | 6 filas fijas, igual que el resto de los listados. **Difiere de S5-57** ("las filas que entran") |
+| Avatar en el encabezado del Cliente | En el celular se ve solo en Inicio, para que los títulos entren; desde tablet, en todas las pantallas |
 
 ## Preguntas abiertas
 

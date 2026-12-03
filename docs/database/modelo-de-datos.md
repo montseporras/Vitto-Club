@@ -158,13 +158,18 @@ migración que se indica.
 | Un movimiento nunca vale 0 | `points_movements` | `points_movements_points_check`: `points <> 0`. Un consumo que da 0 puntos se registra **sin** movimiento (decisión D-07, opción a) |
 | Ajuste manual con motivo | `points_movements` | `points_movements_manual_adjustment_reason_check`: `MANUAL_ADJUSTMENT` siempre lleva `reason` |
 
-> **Pendiente del Sprint 3 (no está en la base).** De los `CHECK` de la §3.12 del contrato del Sprint 3,
-> ARRASTRE-S4 agregó solo los dos de `points_movements` (`points <> 0` y `reason` en `MANUAL_ADJUSTMENT`).
-> **Siguen sin existir** los de las demás tablas: `amount > 0`, `points >= 0` y `bonus_points >= 0` en
-> `consumptions`, los tres campos de anulación juntos, `initial_points > 0` y `0 <= remaining <= initial` en
-> `points_lots`, `debt >= 0` y `lifetime_points >= 0` en `customer_points`, `silver_min_points > 0` y
-> `gold > silver`, aunque los comentarios de `schema.prisma` los mencionan. Es lo que queda del ítem A-03 de
-> `docs/sprint-4/CIERRE_SPRINT_3.md`. Hoy esas reglas las cumple solo el código.
+**`CHECK` del contrato S3 §3.12 (migración `sprint5_s3_checks`, 03/12, cierra A-03):**
+
+| Tabla | Restricción | Regla |
+|---|---|---|
+| `consumptions` | `consumptions_amount_check` | `amount > 0` |
+| `consumptions` | `consumptions_points_check` | `points >= 0` y `bonus_points >= 0` |
+| `consumptions` | `consumptions_void_fields_check` | `voided_at`, `voided_by_account_id` y `voided_reason`: los tres con valor si está `VOIDED`, los tres nulos si no |
+| `points_lots` | `points_lots_initial_points_check` | `initial_points > 0` |
+| `points_lots` | `points_lots_remaining_points_check` | `0 <= remaining_points <= initial_points` |
+| `customer_points` | `customer_points_debt_check` | `debt >= 0` |
+| `customer_points` | `customer_points_lifetime_points_check` | `lifetime_points >= 0` |
+| `loyalty_program_configurations` | `loyalty_program_configurations_level_thresholds_check` | `silver_min_points > 0` y `gold_min_points > silver_min_points` |
 
 ### Sprint 4 (migración `sprint4_base4_rewards_redemptions`)
 
