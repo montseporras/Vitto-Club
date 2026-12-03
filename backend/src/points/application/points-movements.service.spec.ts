@@ -15,6 +15,7 @@ const record: PointsMovementRecord = {
   reason: null,
   lot: null,
   redemption: null,
+  mission: null,
   performedByAccountId: 4,
   performedByName: 'Ana Gómez',
 };

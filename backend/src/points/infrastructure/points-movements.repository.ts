@@ -25,6 +25,8 @@ const movementInclude = {
   lot: { select: { id: true, accreditedAt: true, expiresAt: true, status: true } },
   // BASE-4: "Canje: {recompensa}" sale del snapshot del nombre guardado en el canje
   redemption: { select: { rewardName: true } },
+  // US-31: "Recompensa de misión: {misión}". points no importa missions: se lee con Prisma
+  customerMission: { select: { mission: { select: { name: true } } } },
 } satisfies Prisma.PointsMovementInclude;
 
 type MovementRow = Prisma.PointsMovementGetPayload<{ include: typeof movementInclude }>;
@@ -41,6 +43,7 @@ function toRecord(row: MovementRow): PointsMovementRecord {
     reason: row.reason,
     lot: row.lot,
     redemption: row.redemption,
+    mission: row.customerMission?.mission ?? null,
     performedByAccountId: row.performedByAccountId,
     performedByName: row.performedByName,
   };
