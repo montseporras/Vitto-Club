@@ -1,8 +1,8 @@
 # Estado actual
 
-> **Revisado el 09/11/2026** contra el código de `develop` (commit `f4c1171`, cierre del Sprint 4), en la rama
-> `docs/actualizacion-docu-pasada`. Reemplaza la versión del 15/10/2026, que se escribió sin acceso al
-> código. No es una foto en vivo: confirmar con `git` y con los tests.
+> **Revisado el 03/12/2026** contra `develop` (commit `e8ef93c`, Sprint 5). La revisión anterior era del
+> 09/11 (fin del Sprint 4); las secciones fechadas el 09/11 quedan como foto de ese día, con las
+> actualizaciones anotadas. No es una foto en vivo: confirmar con `git` y con los tests.
 
 ## Qué existe (confirmado en el código)
 
@@ -11,36 +11,37 @@
 | Módulo | Sprint | Notas |
 |---|---|---|
 | `employees` | 1 | ABMC de empleados. Email único entre activos. Sin reactivación |
-| `customers` | 1 y 3 | Clientes, perfil del Cliente (`/customers/me`), ajuste de puntos, listado con saldo y nivel. Sin reactivación |
+| `customers` | 1, 3 y 5 | Clientes, perfil del Cliente (`/customers/me`), ajuste de puntos, listado con saldo y nivel. **Sprint 5 (FOTO-PERFIL):** `PUT` y `DELETE /customers/me/foto`, con `photoUrl` firmada. Sin reactivación |
 | `loyalty` | 2 y 3 | Configuración versionada: equivalencia, vigencia, bonificación y niveles |
-| `accounts` | 2 y 3 | Usuarios de empleados (con reactivación), registro de clientes, cuenta del cliente cargado en caja, cambio de contraseña propio, límite de intentos |
+| `accounts` | 2, 3 y 5 | Usuarios de empleados (con reactivación), registro de clientes, cuenta del cliente cargado en caja, cambio de contraseña propio, límite de intentos. **Sprint 5 (CTA-CLI):** `GET /customers/:id/cuenta` |
 | `auth` | 2 | Login, renovación, cierre de sesión, guards globales |
 | `consumptions` | 3 | Vista previa, registro, anulación y consultas. Audita `CONSUMPTION_REGISTERED` y `CONSUMPTION_VOIDED` |
 | `points` | 3, 4 y 5 | Lotes, movimientos, saldo, nivel, ajustes, vencimiento diario (US-25), `canjear` (BASE-4) y `acreditarBonificacion` (BASE-5: puntos de regalo que no suman al nivel). `GET /movimientos-de-puntos` se eliminó (S5-13) |
 | `audit` | 3 | `AuditService` y `GET /auditoria`, `GET /auditoria/actores` |
 | `rewards` | 4 y 5 | US-34 a US-39: crear, editar, activar/desactivar, eliminar, disponibilidad automática y proceso diario de vencidas. **Sprint 5 (US-34):** foto de la recompensa (`PUT` y `DELETE /recompensas/:id/foto`) con `photoUrl` en todas las respuestas |
 | `redemptions` | 4 | US-40 a US-45: confirmar, usar, rechazar, cancelar, vencer (al leer y cada 5 minutos) y consultar; catálogo del Cliente |
-| `images` | 5 (BASE-5) | Módulo técnico sin dominio: puerto `ImageStorage` con adaptador de Cloudinary y adaptador falso, validación por contenido y URL firmada. Lo usa `rewards` para la foto de la recompensa (US-34); lo usará FOTO-PERFIL |
+| `images` | 5 (BASE-5) | Módulo técnico sin dominio: puerto `ImageStorage` con adaptador de Cloudinary y adaptador falso, validación por contenido y URL firmada. Lo usan `rewards` (foto de la recompensa) y `customers` (foto de perfil) |
 | `notifications` | 5 (BASE-5 y US-14) | Mensajes automáticos y puntos de cumpleaños (`/configuracion/mensajes`), envío común (`enviar`), reenvío e historial (`/notificaciones`), con el puerto `EmailSender` (Resend o log) y el logo fijo adjunto en cada correo. Promociones (US-15 y US-49), proceso diario de puntos por vencer y cumpleaños (US-47 y US-48) y aviso de misiones (US-50, atiende `mission.completed`) |
-| `missions` | 5 (BASE-5) | **Esqueleto:** repositorios sin operaciones. Sin endpoints ni procesos todavía (US-28 a US-33) |
-| `statistics` | 5 (BASE-5) | **Esqueleto:** repositorio sin operaciones. Sin endpoints todavía (US-51 a US-55) |
+| `missions` | 5 | US-28 a US-33: crear, editar y eliminar, asignación, avance desde los consumos, reclamo, proceso de fin de mes y consultas del Cliente y del personal |
+| `statistics` | 5 | US-51 a US-55: Clientes, Consumos, Puntos, Programa y reporte PDF |
 | `shared`, `prisma`, `health` | — | Eventos, seguridad, hora de Argentina; transacción ambiente; health check |
 
 ### Frontend
 
 Features con código: `auth`, `employees`, `customers`, `cashier`, `consumptions`, `points`,
-`points-movements` (solo tipos compartidos: la pantalla se borró el 09/11), `rewards`, `redemptions`, `audit`
-y `my-account`. Vacías (Sprint 5): `missions`,
-`notifications`, `statistics`; `levels` también está vacía porque los niveles quedaron en `points`.
+`points-movements` (solo tipos compartidos: la pantalla se borró el 09/11), `rewards`, `redemptions`, `audit`,
+`my-account`, `missions`, `notifications` y `statistics`. `levels` está vacía porque los niveles quedaron en
+`points`.
 Mapa de rutas y pantallas: [estructura del frontend](../architecture/estructura-frontend.md#08-mapa-de-pantallas).
 
 ## Verificación
 
-| Comando | Resultado (09/11/2026) |
+| Comando | Resultado (03/12/2026, `develop` en `e8ef93c` más los cambios de cierre de ese día) |
 |---|---|
-| `backend/ npm test` | **111 suites, 1543 tests: pasan todos** (con `f4c1171`) |
-| `backend/ npm run test:e2e` | No se corrió en esta revisión (necesita Docker y la base de tests) |
-| `frontend/ npm run lint` y `npm run build` | No se corrieron en esta revisión (no se tocó código) |
+| `backend/ npm test` | **2176 tests: pasan todos** |
+| `backend/ npm run test:e2e` | **61 suites, 1354 tests: pasan todos**, en Linux con Node 22, con los `CHECK` nuevos y las dependencias actualizadas |
+| Lint y build de las dos capas | Pasan. Quedan un aviso de lint en `backend/src/seed-demo.ts` (`SYSTEM` sin uso) y errores de tipos de `tsc --noEmit` en algunos e2e |
+| Recorrido en el navegador | Flujos principales de Administrador, Cajero y Cliente contra el backend real, con las fotos y los correos simulados |
 
 ## Lo que falta o no coincide con los contratos
 
@@ -51,7 +52,7 @@ Encontrado al revisar el código. **No se corrigió nada**: es código de otras 
 | # | Qué falta | Dónde |
 |---|---|---|
 | A-02 | ✅ **Resuelto el 12/11 (ARRASTRE-S4):** `points_movements` es solo inserción (migración `sprint4_arrastre_points_movements_integrity`) | — |
-| A-03 | **Resuelto a medias el 12/11 (ARRASTRE-S4):** `points_movements` tiene `points <> 0` y "motivo obligatorio en `MANUAL_ADJUSTMENT`". **Siguen sin existir** los `CHECK` de las otras tablas de la §3.12 (montos y puntos de `consumptions`, anulación, lotes, deuda y acumulados de `customer_points`, niveles) | Migración nueva |
+| A-03 | ✅ **Resuelto:** los `CHECK` de `points_movements` el 12/11 (ARRASTRE-S4) y los de las demás tablas de la §3.12 el 03/12 (migración `sprint5_s3_checks`) | — |
 | A-09 / B5 | ✅ **Resuelto el 14/11 (ARRASTRE-S4, A4-06):** el repositorio guarda `NULL` y la migración `sprint5_arrastre_employees_phone_null` convirtió los `''` | — |
 | B7 | ✅ **Resuelto el 12/11 (ARRASTRE-S4):** el CORS sale de `CORS_ORIGIN` (varios orígenes separados por coma; por defecto `http://localhost:5173`) | — |
 | A-13 | ✅ **14/11 (ARRASTRE-S4, A4-09):** se borraron las 4 notas del backend (US-25, US-43, US-44, US-45) y las 8 del frontend. Queda `rewards/documentation-updates-us37.md` porque tiene un dato que no está en `docs/` (una `DISABLED` por stock que además vence no cambia de motivo con el proceso diario). Lo demás de las notas ya está en [decisiones de implementación](./decisiones-de-implementacion.md) | `backend/src/*/`, `frontend/src/features/*/` |
@@ -89,9 +90,9 @@ Proyecto v1.7** y la **Definición del Producto v1.4** (los tres fuera del repo)
 
 | RF / US | Qué piden los documentos | Qué hay | Comentario |
 |---|---|---|---|
-| RF-029 / US-27 | "Consultar los niveles… su puntaje mínimo **y sus beneficios asociados**". El caso CP-US27-02 de la Definición del Producto carga "Beneficios: Postre gratis" | No hay beneficios en la base ni en la pantalla | Pasa al Sprint 5 (decisión de Deni, 09/11). El contrato S3 §3.7 los había dejado "pendientes de definir". **Hecho el 14/11 (NIV-BEN), backend y frontend; falta el recorrido manual con la app abierta** |
-| RF-08 / US-08 | "Visualizar la cuenta de acceso de un usuario, **cualquiera sea su rol**" | `/usuarios` muestra solo cuentas de empleados | Pasa al Sprint 5 (decisión de Deni, 09/11: el Administrador tiene que ver también las cuentas de los clientes) |
-| RF-017 / US-19 | Consultar "misiones vigentes con su progreso" | No existe (misiones son del Sprint 5) | Se completa con US-33 |
+| RF-029 / US-27 | "Consultar los niveles… su puntaje mínimo **y sus beneficios asociados**". El caso CP-US27-02 de la Definición del Producto carga "Beneficios: Postre gratis" | ✅ Hecho en el Sprint 5 (NIV-BEN) | Un texto informativo por nivel (S5-26) |
+| RF-08 / US-08 | "Visualizar la cuenta de acceso de un usuario, **cualquiera sea su rol**" | ✅ Hecho en el Sprint 5 (CTA-CLI): sección "Cuenta de acceso" en la ficha del cliente | Solo consulta (S5-29) |
+| RF-017 / US-19 | Consultar "misiones vigentes con su progreso" | ✅ Hecho en el Sprint 5 (US-33) | — |
 | RF-038 / US-34 | Recompensa con imagen | Sin foto (S4-17) | El Story Map la pasa al Sprint 5 ("US-34 — Imagen de la recompensa"). **Hecho el 02/12 (backend; el frontend llegó con el PR #42)** |
 
 Todo lo demás de RF-01 a RF-011, RF-014 a RF-028, RF-030, RF-039 a RF-049 y RF-059 a RF-065 está en el código.
@@ -100,10 +101,10 @@ Todo lo demás de RF-01 a RF-011, RF-014 a RF-028, RF-030, RF-039 a RF-049 y RF-
 
 | Qué dice el Seguimiento (2.6) | Qué hay |
 |---|---|
-| Integración continua con GitHub Actions | No existe `.github/` |
+| Integración continua con GitHub Actions | ✅ `.github/workflows/ci.yml`: lint, tests unitarios y build en cada PR a `develop` y `main` |
 | Vitest + React Testing Library en el frontend | No están instalados (D-17). La Definición del Producto §10.1 ya lista solo Jest + Supertest |
 | Despliegue en Vercel, Render y Neon | No hay `vercel.json` ni configuración de despliegue en el repo; CORS fijo en `localhost:5173` (B7) |
-| Resend (correo) y PDFKit (reportes) | Son del Sprint 5 (RF-050 a RF-053 y RF-058) |
+| Resend (correo) y PDFKit (reportes) | ✅ En uso desde el Sprint 5 |
 
 ### Diferencias entre los documentos del producto y el código o los contratos
 
@@ -137,7 +138,9 @@ logo, mensajes y promociones, y dónde se guardan las fotos.
 > **Actualización del 12/11/2026.** Todo esto ya está decidido en el contrato del Sprint 5 **v3**
 > (`docs/sprint-5/API_CONTRACT_SPRINT_5.md` §8.3, S5-1 a S5-58): el logo **no se configura** (S5-35), las
 > promociones **no se guardan**, solo se envían (S5-36), las fotos van a Cloudinary (S5-12) y las estadísticas son
-> por mes (S5-42). En el código de `develop` el Sprint 5 sigue sin empezar.
+> por mes (S5-42). En el código de `develop` el Sprint 5 no había empezado.
+>
+> **Actualización del 03/12/2026.** Las historias del Sprint 5 ya están en `develop`.
 
 ### Lo que también entra al Sprint 5 (no está hecho y no figura en el Story Map)
 
@@ -145,9 +148,9 @@ Decidido por Deni el 09/11/2026: todo lo que debía estar y no está hecho pasa 
 
 | # | Qué | Origen | Por qué no figura en el Story Map |
 |---|---|---|---|
-| 1 | **Foto de perfil del Cliente** | Decisión #9 del contrato S3 (la ponía en el Sprint 4) y PD-2 del contrato S4 (la pasa al Sprint 5) | No hay ningún RF ni US que la pida: RF-065 / US-59 no mencionan la foto. Hay que sumarla a RF-065 y a US-59 (o crear un RF y una US nuevos) |
+| 1 | ✅ (03/12) **Foto de perfil del Cliente** | Decisión #9 del contrato S3 (la ponía en el Sprint 4) y PD-2 del contrato S4 (la pasa al Sprint 5) | No hay ningún RF ni US que la pida: RF-065 / US-59 no mencionan la foto. Hay que sumarla a RF-065 y a US-59 (o crear un RF y una US nuevos) |
 | 2 | **Beneficios de los niveles** (mostrarlos y guardarlos) | RF-029 del Plan de Proyecto; CP-US27-02 de la Definición del Producto ("Beneficios: Postre gratis") | Es parte de US-27 (Sprint 3), que figura como terminada. El contrato S3 §3.7 los dejó "pendientes de definir". Decidido (S5-26): un texto informativo por nivel, que no cambia los puntos (NIV-BEN). **Hecho el 14/11, backend y frontend; falta el recorrido manual con la app abierta** |
-| 3 | **El Administrador ve también las cuentas de los clientes** | RF-08 ("cualquiera sea su rol") / US-08 | Es parte de US-08 (Sprint 2), que figura como terminada. Hoy `GET /usuarios` solo devuelve cuentas de empleados (`findAllEmployeeAccounts`) y la pantalla de Clientes no muestra el estado de la cuenta |
+| 3 | ✅ (03/12) **El Administrador ve también las cuentas de los clientes** | RF-08 ("cualquiera sea su rol") / US-08 | Es parte de US-08 (Sprint 2). Resuelto por CTA-CLI |
 | 4 | Bloquear la recompensa al confirmar un canje | Anotado por US-35 (ítem 7 de las verificaciones pendientes) | Arrastre de US-40 |
 | 5 | Test: usar un canje rechazado por la desactivación | Ítem 4 de las verificaciones pendientes | Arrastre de US-42 |
 | 6 | Trigger de solo inserción y `CHECK` de `points_movements` y demás tablas del Sprint 3 | A-02 y A-03 del cierre del Sprint 3 | Arrastre de BASE (Sprint 3) |
@@ -155,7 +158,7 @@ Decidido por Deni el 09/11/2026: todo lo que debía estar y no está hecho pasa 
 | 8 | CORS por variable de entorno y configuración de despliegue (Vercel, Render, Neon) | B7; Seguimiento §2.6 | Tecnología declarada sin historia |
 | 9 | Scripts `rewards:expire` y `redemptions:expire`, sus variables en `.env.example` y apagarlas en `test/setup-e2e-env.ts` | US-37 y US-44 | Configuración compartida que quedó sin aplicar |
 | 10 | ✅ (14/11) Habilitar el e2e saltado de "volver a registrarse con el mismo email" | `customer-registration.e2e-spec.ts:235` | Arrastre de US-58 |
-| 11 | CI con GitHub Actions y tests del frontend (Vitest + Testing Library) | Seguimiento §2.6; D-17 | Tecnología declarada sin historia. Decidido (S5-30): se hace el CI y Vitest se saca del Seguimiento |
+| 11 | ✅ (03/12) CI con GitHub Actions; Vitest se saca del Seguimiento (S5-30) | Seguimiento §2.6; D-17 | Tecnología declarada sin historia |
 | 12 | ✅ (14/11) Sacar las notas `documentation-updates-*.md` del código (queda solo la de US-37, por el dato sin documentar) | A-13 | Tarea de documentación |
 
 Los ítems 1, 2 y 3 cambian el alcance de historias ya cerradas: hay que reflejarlos en el Plan de Proyecto
@@ -199,3 +202,4 @@ del Sprint 3) están juntas en
 | 2026-11-09 | Reescrito contra `develop` (Sprints 1 a 4). Las inconsistencias de documentación de la versión anterior se corrigieron en cada documento |
 | 2026-11-09 | Con `develop` en `f4c1171`: cruce con los documentos del producto, lo que pasa al Sprint 5 y la máquina de Misión |
 | 2026-11-12 | Alineado con el contrato del Sprint 5 v3: decisiones ya tomadas (S5-4, S5-5, S5-13, S5-14, S5-26, S5-30, S5-35, S5-36) |
+| 2026-12-03 | Con `develop` en `e8ef93c`: Sprint 5 completo en el código, CTA-CLI, FOTO-PERFIL y CI, y nueva verificación |

@@ -84,13 +84,14 @@ primero la deuda y, con lo que sobra, crea un lote con la vigencia vigente (sin 
 **Sistema** (el Cliente que reclama una misión nunca es actor). A diferencia de un consumo, **no suma a
 `lifetimePoints`**: el nivel sale solo de los consumos (S5-9), aunque el regalo cruce un umbral. Un
 `MISSION_REWARD` lleva siempre su asignación (`customer_mission_id`) y una misión se cobra una sola vez.
-Todavía no hay endpoint ni proceso que lo llame: lo usan US-31, US-32 y US-48.
+Lo usan el reclamo de una
+misión (US-31), el proceso de fin de mes (US-32) y el regalo de cumpleaños (US-48).
 
 **Movimientos:** son solo inserción, con signo y saldo resultante (la base rechaza `UPDATE`, `DELETE` y
 `TRUNCATE`, y un movimiento de 0 puntos). Tipos: `CONSUMPTION_CREDIT`, `VOID_REVERSAL`, `MANUAL_ADJUSTMENT`,
 `EXPIRATION` y `REDEMPTION` (con `redemptionCode`, "Canje: {recompensa}"), y, desde el Sprint 5,
 `MISSION_REWARD` y `BIRTHDAY_BONUS`. No existe ningún tipo de reintegro. La descripción del movimiento de
-misión ("Recompensa de misión: {misión}") la agrega US-31; la de cumpleaños es "Regalo de cumpleaños".
+misión es "Recompensa de misión: {misión}" y la de cumpleaños, "Regalo de cumpleaños".
 
 ## 4. Recompensas (módulo `rewards`)
 
@@ -103,7 +104,7 @@ misión ("Recompensa de misión: {misión}") la agrega US-31; la de cumpleaños 
 
 - **Campos** (S4-12): nombre (1 a 80, único entre las no dadas de baja, sin distinguir mayúsculas),
   descripción (hasta 255), puntos (1 a 1.000.000), stock (vacío = sin límite; 1 a 100.000) y vencimiento
-  (vacío = no vence). **Foto: Sprint 5**; hoy todas usan la imagen genérica (S4-17).
+  (vacío = no vence). Foto opcional (US-34, Sprint 5); sin foto, la imagen genérica.
 - **Disponible** = `ACTIVE`, stock `null` o mayor que 0, y vencimiento `null` o mayor o igual que hoy en
   Argentina. Se calcula con la fecha, no solo con el estado: una vencida que el proceso todavía no marcó
   ya no se puede canjear (`estaDisponible`, `rewards/domain/reward-availability.ts`).

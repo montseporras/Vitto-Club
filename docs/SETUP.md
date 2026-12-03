@@ -115,6 +115,21 @@ Para ver qué cuentas hay en tu base:
 docker compose exec db psql -U vitto -d vitto_club -c "select email, role, is_active from accounts order by id;"
 ```
 
+### Datos de demostración (opcional)
+
+Para mostrar el sistema con clientes, consumos, canjes, misiones y notificaciones ya cargados. **Solo contra una base
+local, y borra lo que tenga.** Desde `backend/`, con `SEED_DEMO_PASSWORD` en `.env`:
+
+```powershell
+npx prisma migrate reset
+$env:SEED_DEMO_DATA="false"; npx prisma db seed
+npm run seed:demo
+```
+
+El seed base tiene que correr con `SEED_DEMO_DATA=false` (crea solo el Administrador). `seed:demo` no se puede
+repetir sin resetear, y al terminar imprime las cuentas de los personajes de la demo (la contraseña de cada cliente
+es su DNI; la de los cajeros, `SEED_DEMO_PASSWORD`).
+
 ### 2.4 Arrancar
 
 ```powershell

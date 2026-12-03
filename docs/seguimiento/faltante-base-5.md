@@ -26,15 +26,15 @@
 | # | Pendiente | Capa | Bloquea algo | Estado |
 |---|---|---|---|---|
 | B-1 | Probar Cloudinary y Resend con cuentas reales | Backend | Producción | 🟨 Cloudinary ✅ y Resend ✅ probados el 02/12 con `onboarding@resend.dev`; falta verificar un dominio propio y ver el correo en Outlook |
-| B-2 | Descripción del movimiento `MISSION_REWARD` | Backend | US-31 | ⬜ Lo hace US-31 |
-| B-3 | Texto para el Cliente de los movimientos de regalo | Backend y frontend | US-31 y US-48 | ⬜ Decisión abierta |
+| B-2 | Descripción del movimiento `MISSION_REWARD` | Backend | US-31 | ✅ Hecho (03/12) |
+| B-3 | Texto para el Cliente de los movimientos de regalo | Backend y frontend | US-31 y US-48 | ✅ 03/12: lo arma el frontend (ver [decisiones](./decisiones-de-implementacion.md)) |
 | B-4 | Documentos de `docs/` que no se actualizaron | Documentos | No | ⬜ Cada historia |
-| B-5 | Variables y scripts de los procesos nuevos | Backend | US-32, 15, 47 a 50 | ⬜ Cada historia |
+| B-5 | Variables y scripts de los procesos nuevos | Backend | US-32, 15, 47 a 50 | ✅ Hecho |
 | B-6 | Decisiones que tomé yo y hay que confirmar | Backend | No | ⬜ Confirmar |
 | B-7 | Qué completa cada historia en cada módulo | Backend | — | Guía |
-| B-8 | `npm audit` | Backend | No | ⬜ Sin revisar |
+| B-8 | `npm audit` | Backend | No | 🟨 03/12: aplicado lo que no cambia de versión mayor; quedan 26 avisos sin críticos |
 | B-9 | Configurar producción | Despliegue | Entrega final | ⬜ Sin hacer |
-| B-10 | `pdfkit` instalada y sin uso | Backend | US-55 | Informativo |
+| B-10 | `pdfkit` instalada y sin uso | Backend | US-55 | ✅ La usa el reporte de US-55 |
 
 ---
 

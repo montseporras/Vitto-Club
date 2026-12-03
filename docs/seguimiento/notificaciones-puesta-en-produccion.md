@@ -46,10 +46,10 @@ registra como "No enviada"; la foto se valida pero no se sube). Es lo que usan l
 | P-3 | Conseguir y verificar un dominio propio en Resend | La Vitto o el equipo | Escribirles a clientes reales | ⬜ Sin hacer |
 | P-4 | Confirmar las 7 decisiones de US-14 | Deni, o quien lleve el contrato | Nada (ya están implementadas) | ⬜ Por confirmar |
 | P-5 | Llevar al contrato el mensaje del reenvío que falla otra vez | Quien lleve el contrato | Nada | ⬜ Sin hacer |
-| P-6 | Agregar `photoUrl` a las respuestas de canjes | Quien tenga la historia de canjes | Que el canje muestre la foto | ⬜ Sin asignar |
-| P-7 | Arreglar dos e2e que fallan por el orden del listado de recompensas | Quien hizo S5-45 / ARRASTRE-S4 | Nada del código (solo los tests) | ⬜ Sin hacer |
+| P-6 | Agregar `photoUrl` a las respuestas de canjes | — | Que el canje muestre la foto | ✅ Hecho (03/12) |
+| P-7 | Arreglar dos e2e que fallan por el orden del listado de recompensas | — | Nada del código (solo los tests) | ✅ Hecho (03/12) |
 | P-8 | Decidir si el botón "Reenviar" se oculta en los reenvíos que fallaron | Quien tenga el frontend de US-14 | Nada | ⬜ Sin decidir |
-| P-9 | Recorrido manual con el frontend y el backend reales juntos | El equipo | Nada | ⬜ Sin hacer |
+| P-9 | Recorrido manual con el frontend y el backend reales juntos | El equipo | Nada | 🟨 Hecho el 03/12 con fotos y correos simulados; falta con las cuentas reales |
 | P-10 | Ver el correo en Outlook | Opcional, después de P-3 | Nada | ⬜ Opcional |
 
 ---
@@ -157,10 +157,12 @@ revisa Montse más adelante.
 
 **P-6. `photoUrl` en los canjes.** El contrato (S5 §3.5.2) dice que `photoUrl` viaja en las respuestas de canjes, pero `redemptions` no la
 expone en ninguna respuesta propia: solo la trae el catálogo del Cliente. Es de la historia de canjes y no de US-34. Hay que decidir quién la hace.
+**Hecho el 03/12:** las respuestas de canjes traen `reward.photoUrl` (la foto actual de la recompensa).
 
 **P-7. Dos e2e que fallan.** `test/rewards-edit.e2e-spec.ts` y `test/rewards-create.e2e-spec.ts` asumen que el listado de recompensas va ordenado
 por última modificación. El commit `3974ca2` (S5-45) lo cambió a **orden por fecha de alta** (`order=RECENT`) y esos tests no se actualizaron.
 Es solo de los tests: el código funciona según el contrato. Hay que actualizar los casos de orden.
+**Hecho el 03/12.**
 
 **P-8. Botón "Reenviar" en el historial.** Hoy el frontend lo muestra en toda fila `FAILED` sin `resent`, incluidos los reenvíos que fallaron
 (`resentFromId` distinto de null). Si se hace clic, el backend responde el `409` de P-5 y el frontend muestra el mensaje bien. El contrato dice

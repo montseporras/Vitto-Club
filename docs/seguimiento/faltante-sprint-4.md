@@ -16,23 +16,25 @@
 
 ## Resumen
 
+> **Estado revisado el 03/12/2026** contra `develop` (`e8ef93c`). El detalle de abajo es la foto del 12/11.
+
 | Ítem | Qué es | Capa | Estado |
 |---|---|---|---|
 | A4-01 | Bloquear la recompensa al confirmar un canje | Backend | ✅ Hecho (12/11) |
 | A4-02 | Test de usar un canje rechazado | Backend | ✅ Hecho (12/11) |
 | A4-03 | Scripts y variables de los crons | Backend | ✅ Hecho (12/11) |
 | A4-04 | Correr todos los e2e | Backend | ✅ Hecho (12/11) |
-| A4-05 | Trigger y `CHECK` del Sprint 3 | Backend | 🟡 **A medias**: ver P-1 |
+| A4-05 | Trigger y `CHECK` del Sprint 3 | Backend | ✅ Hecho (12/11 y 03/12, migración `sprint5_s3_checks`) |
 | A4-07 | CORS por variable de entorno | Backend | ✅ Hecho (12/11) |
 | S5-13 | Eliminar `GET /movimientos-de-puntos` | Backend | ✅ Hecho (12/11) |
 | A4-11 | Borrar ramas viejas | Git | ✅ Hecho por Deni (12/11) |
-| A4-06 | `employees.phone` en `NULL` | Backend | ⬜ P-2 |
-| A4-08 | El `it.skip` del autorregistro | Backend | ⬜ P-3 |
-| A4-09 | Notas `documentation-updates-*.md` dentro del código | Backend y frontend | ⬜ P-4 |
+| A4-06 | `employees.phone` en `NULL` | Backend | ✅ Hecho (14/11) |
+| A4-08 | El `it.skip` del autorregistro | Backend | ✅ Hecho (14/11) |
+| A4-09 | Notas `documentation-updates-*.md` dentro del código | Backend y frontend | ✅ Hecho (14/11); queda la de US-37 a propósito |
 | A4-10 | Tablas de asignaciones | Documentos | ⬜ P-5 |
-| A4-12 | Evento y `forbiddenField` sin uso | Backend | ⬜ P-6 |
-| A4-13 | `Modal` que se cierre con Escape | Frontend | ⬜ P-7 |
-| A4-14 | Comentario del generador de contraseñas | Frontend | ⬜ P-8 |
+| A4-12 | Evento y `forbiddenField` sin uso | Backend | ✅ Borrados (14/11) |
+| A4-13 | `Modal` que se cierre con Escape | Frontend | ✅ Hecho (14/11, `useModalEscape`) |
+| A4-14 | Comentario del generador de contraseñas | Frontend | ✅ Hecho |
 | A-07 | Ficha del cliente para el Cajero | Frontend | ⬜ P-9 |
 | — | Código sin uso: `PointsMovementsService.listAll` | Backend | ⬜ P-10 |
 | — | Llevar dos decisiones al contrato | Documentos | ⬜ P-11 |

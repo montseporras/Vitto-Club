@@ -135,5 +135,7 @@ uso en Caja no cambia el saldo que ve el Cliente. Con el backend real el saldo e
 
 ## Lo que no hay
 
-- **No hay CI**: los tests corren solo en local.
+- **Los e2e no corren en el CI** (`.github/workflows/ci.yml` corre lint, unitarios y build): se corren en local antes
+  del merge. La suite completa necesita más memoria que la de Node por defecto: el script
+  `test:e2e` ya la pide (`--max-old-space-size=6144`).
 - No se probó nada contra Neon.
