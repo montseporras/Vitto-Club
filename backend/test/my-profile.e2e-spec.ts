@@ -156,6 +156,7 @@ describe('Mi perfil y cambio de contraseña (e2e)', () => {
         phone: '3547-555123',
         dateOfBirth: '1990-05-14',
         createdAt: expect.any(String),
+        photoUrl: null,
       });
     });
 
@@ -207,6 +208,7 @@ describe('Mi perfil y cambio de contraseña (e2e)', () => {
         phone: '+54 351 555-0000',
         dateOfBirth: '1990-05-14',
         createdAt: expect.any(String),
+        photoUrl: null,
       });
       expect((await prisma.customer.findUniqueOrThrow({ where: { id: customerId } })).phone).toBe('+54 351 555-0000');
     });

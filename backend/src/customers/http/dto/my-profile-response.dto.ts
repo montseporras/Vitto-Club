@@ -12,8 +12,11 @@ export class MyProfileResponseDto {
   phone: string | null;
   dateOfBirth: string | null;
   createdAt: string;
+  // FOTO-PERFIL (S5 §3.5.3): URL firmada que vence a la hora; null sin foto
+  photoUrl: string | null;
 
-  private constructor(customer: Customer) {
+  private constructor(customer: Customer, photoUrl: string | null) {
+    this.photoUrl = photoUrl;
     this.id = customer.getId() as number;
     this.firstName = customer.getFirstName();
     this.lastName = customer.getLastName();
@@ -25,7 +28,7 @@ export class MyProfileResponseDto {
     this.createdAt = customer.getCreatedAt().toISOString();
   }
 
-  static fromDomain(customer: Customer): MyProfileResponseDto {
-    return new MyProfileResponseDto(customer);
+  static fromDomain(customer: Customer, photoUrl: string | null): MyProfileResponseDto {
+    return new MyProfileResponseDto(customer, photoUrl);
   }
 }

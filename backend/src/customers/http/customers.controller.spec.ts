@@ -1,4 +1,5 @@
 import { CustomersController } from './customers.controller.js';
+import type { CustomerPhotoService } from '../application/customer-photo.service.js';
 import { CustomersService } from '../application/customers.service.js';
 import { Customer } from '../domain/customer.js';
 import { ListCustomersQueryDto } from './dto/list-customers-query.dto.js';
@@ -86,6 +87,7 @@ describe('CustomersController', () => {
       capturing.service,
       pointsService as unknown as CustomerPointsService,
       adjustment as unknown as CustomerPointsAdjustmentService,
+      { signedUrlOf: jest.fn().mockResolvedValue(null) } as unknown as CustomerPhotoService,
     );
   });
 

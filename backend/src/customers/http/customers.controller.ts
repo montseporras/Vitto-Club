@@ -21,6 +21,7 @@ import { MyProfileResponseDto } from "./dto/my-profile-response.dto.js";
 import { ListCustomersQueryDto } from "./dto/list-customers-query.dto.js";
 import { FindCustomerByDocumentQueryDto } from "./dto/find-customer-by-document-query.dto.js";
 import { CustomersService } from "../application/customers.service.js";
+import { CustomerPhotoService } from "../application/customer-photo.service.js";
 import { CustomerPointsAdjustmentService } from "../application/customer-points-adjustment.service.js";
 import { AdjustPointsDto } from "./dto/adjust-points.dto.js";
 import { PointsAdjustmentResponseDto } from "./dto/points-adjustment-response.dto.js";
@@ -64,6 +65,7 @@ export class CustomersController{
             private readonly auditService: AuditService,
             private readonly customerPointsService: CustomerPointsService,
             private readonly pointsAdjustmentService: CustomerPointsAdjustmentService,
+            private readonly photoService: CustomerPhotoService,
         ){}
 
 
@@ -98,7 +100,7 @@ export class CustomersController{
     @Roles('CUSTOMER')
         async getMyProfile(@CurrentUser() user: CurrentUserData){
             const customer = await this.customersService.findById(user.customerId as number);
-            return MyProfileResponseDto.fromDomain(customer);
+            return MyProfileResponseDto.fromDomain(customer, await this.photoService.signedUrlOf(user.customerId as number));
         }
 
     // PATCH /customers/me -> teléfono, correo y fecha de nacimiento. No se audita: el actor es el cliente.
@@ -106,7 +108,7 @@ export class CustomersController{
     @Roles('CUSTOMER')
         async updateMyProfile(@Body() dto: UpdateMyProfileDto, @CurrentUser() user: CurrentUserData){
             const customer = await this.customersService.updateOwnProfile(user.customerId as number, dto);
-            return MyProfileResponseDto.fromDomain(customer);
+            return MyProfileResponseDto.fromDomain(customer, await this.photoService.signedUrlOf(user.customerId as number));
         }
 
 
@@ -137,14 +139,14 @@ export class CustomersController{
                 query.documentType,
                 query.documentNumber,
             );
-            return CustomerResponseDto.fromDomain(customer);
+            return CustomerResponseDto.fromDomain(customer, await this.photoService.signedUrlOf(customer.getId() as number));
         }
 
 
     @Get(":id")
         async findById(@Param('id', ParseIntPipe) id: number){
             const customer = await this.customersService.findById(id);
-            return CustomerResponseDto.fromDomain(customer);
+            return CustomerResponseDto.fromDomain(customer, await this.photoService.signedUrlOf(id));
         }
 
 
