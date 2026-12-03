@@ -29,7 +29,8 @@ export function ClientPageHeader({ title, backTo }: { title: string; backTo?: st
           <Icon d={ICONS.arrowLeft} className="size-6" />
         </Link>
       )}
-      <h1 className={clientStyles.title}>{title}</h1>
+      {/* Con "Volver" queda menos lugar: en el celular el título va un punto más chico */}
+      <h1 className={cn(clientStyles.title, backTo && 'max-sm:text-xl')}>{title}</h1>
       <a
         href={whatsappUrl(firstName)}
         target="_blank"
@@ -40,17 +41,17 @@ export function ClientPageHeader({ title, backTo }: { title: string; backTo?: st
         <Icon d={ICONS.whatsapp} className="size-4 shrink-0 text-[#1e9e55]" />
         Consultas y reservas
       </a>
-      <HeaderAvatar />
+      <HeaderAvatar className={title === 'Inicio' ? undefined : 'hidden sm:block'} />
     </header>
   )
 }
 
 /** El avatar del encabezado (S5 §3.5.3): lleva a Mi perfil. */
-function HeaderAvatar() {
+function HeaderAvatar({ className }: { className?: string }) {
   const profile = useMyProfile()
   if (!profile.data) return null
   return (
-    <Link to={CUSTOMER_PATHS.profile} aria-label="Mi perfil" title="Mi perfil" className="shrink-0 rounded-full">
+    <Link to={CUSTOMER_PATHS.profile} aria-label="Mi perfil" title="Mi perfil" className={cn('shrink-0 rounded-full', className)}>
       <Avatar
         firstName={profile.data.firstName}
         lastName={profile.data.lastName}

@@ -238,7 +238,7 @@ export function MissionsAdminPage() {
                       <TableCell>
                         <Badge
                           variant={missionPhaseVariant(mission.phase)}
-                          className="normal-case tracking-normal"
+                          className="whitespace-nowrap normal-case tracking-normal"
                         >
                           {missionPhaseLabel(mission.phase)}
                         </Badge>
