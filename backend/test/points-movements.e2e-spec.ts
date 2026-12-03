@@ -262,6 +262,7 @@ describe('Movimientos de puntos (e2e)', () => {
         balanceAfter: 500,
         description: `Anulación de ${s.secondConsumption.code}`,
         consumptionCode: s.secondConsumption.code,
+        redemptionCode: null,
         reason: null,
         lot: null,
         performedBy: cashierActor,
@@ -271,6 +272,7 @@ describe('Movimientos de puntos (e2e)', () => {
       expect(items[1]).toMatchObject({
         points: 200,
         consumptionCode: s.secondConsumption.code,
+        redemptionCode: null,
         reason: null,
         lot: { status: 'VOIDED', expiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
         performedBy: cashierActor,
@@ -290,6 +292,7 @@ describe('Movimientos de puntos (e2e)', () => {
         id: s.adjustment.id,
         points: 50,
         consumptionCode: null,
+        redemptionCode: null,
         reason: 'Compensación por demora',
         lot: {
           id: s.adjustmentLot.id,
@@ -310,6 +313,7 @@ describe('Movimientos de puntos (e2e)', () => {
         balanceAfter: 0,
         description: 'Vencimiento de lote del 16/08/2025',
         consumptionCode: null,
+        redemptionCode: null,
         reason: null,
         lot: { id: s.expiredLot.id, accreditedAt: '2025-08-16T15:00:00.000Z', expiresAt: '2026-08-16', status: 'EXPIRED' },
         performedBy: { actorType: 'SYSTEM', accountId: null, name: 'Sistema' },
@@ -456,6 +460,7 @@ describe('Movimientos de puntos (e2e)', () => {
         balanceAfter: 0,
         description: 'Vencimiento de lote del 16/08/2025',
         consumptionCode: null,
+        redemptionCode: null,
         reason: null,
         lot: { id: s.expiredLot.id, accreditedAt: '2025-08-16T15:00:00.000Z', expiresAt: '2026-08-16', status: 'EXPIRED' },
       });

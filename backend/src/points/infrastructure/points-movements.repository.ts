@@ -24,7 +24,7 @@ const movementInclude = {
   },
   lot: { select: { id: true, accreditedAt: true, expiresAt: true, status: true } },
   // BASE-4: "Canje: {recompensa}" sale del snapshot del nombre guardado en el canje
-  redemption: { select: { rewardName: true } },
+  redemption: { select: { rewardName: true, code: true } },
   // US-31: "Recompensa de misión: {misión}". points no importa missions: se lee con Prisma
   customerMission: { select: { mission: { select: { name: true } } } },
 } satisfies Prisma.PointsMovementInclude;

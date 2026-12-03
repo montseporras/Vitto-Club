@@ -151,6 +151,7 @@ describe('PointsService.canjear (e2e, BASE-4)', () => {
         points: -150,
         description: 'Canje: Café + medialuna',
         consumptionCode: null,
+        redemptionCode: 'K7MP2X',
         reason: null,
         lot: null,
         performedBy: { actorType: 'EMPLOYEE', accountId, name: 'Bruno Pérez' },

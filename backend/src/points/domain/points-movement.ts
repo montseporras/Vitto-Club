@@ -34,8 +34,8 @@ export type PointsMovementRecord = {
   consumptionId: number | null;
   reason: string | null;
   lot: { id: number; accreditedAt: Date; expiresAt: Date; status: PointsLotStatus } | null;
-  // Solo REDEMPTION: snapshot del nombre de la recompensa guardado en el canje
-  redemption: { rewardName: string } | null;
+  // Solo REDEMPTION: snapshot del nombre de la recompensa y código del canje
+  redemption: { rewardName: string; code: string } | null;
   // Solo MISSION_REWARD: nombre de la misión de la asignación reclamada
   mission: { name: string } | null;
   // null = Sistema (procesos automáticos)
@@ -53,6 +53,8 @@ export type PointsMovementView = {
   balanceAfter: number;
   description: string;
   consumptionCode: string | null;
+  // Solo REDEMPTION: el código del canje (contrato S4 §3.13.2)
+  redemptionCode: string | null;
   reason: string | null;
   // expiresAt en YYYY-MM-DD, hora de Argentina (decisión de Jazmín: igual que nextExpirations)
   lot: { id: number; accreditedAt: Date; expiresAt: string; status: PointsLotStatus } | null;
@@ -78,7 +80,7 @@ function toArgentinaDisplayDate(date: Date): string {
 // Lo único que necesita describeMovement: así también lo usa la respuesta del ajuste (US-24).
 // `redemption` y `mission` son opcionales: solo los necesitan REDEMPTION y MISSION_REWARD.
 type DescribableMovement = Pick<PointsMovementRecord, 'id' | 'type' | 'consumptionId' | 'reason' | 'lot'> &
-  Partial<Pick<PointsMovementRecord, 'redemption' | 'mission'>>;
+  Partial<Pick<PointsMovementRecord, 'mission'>> & { redemption?: { rewardName: string } | null };
 
 function requireConsumptionId(record: DescribableMovement): number {
   if (record.consumptionId === null) {
@@ -150,6 +152,7 @@ export function toMovementView(record: PointsMovementRecord): PointsMovementView
       TYPES_WITH_CONSUMPTION.includes(record.type) && record.consumptionId !== null
         ? formatConsumptionCode(record.consumptionId)
         : null,
+    redemptionCode: record.type === 'REDEMPTION' ? (record.redemption?.code ?? null) : null,
     reason: record.type === 'MANUAL_ADJUSTMENT' ? record.reason : null,
     lot: lot
       ? {
