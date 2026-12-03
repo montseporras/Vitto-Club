@@ -5,6 +5,7 @@ import type { Paginated } from '@/shared/types/pagination'
 import type { Customer } from '@/features/cashier'
 import type {
   Consumption,
+  CustomerAccount,
   CustomerListFilters,
   CustomerListItem,
   UpdateCustomerAdminBody,
@@ -51,6 +52,16 @@ export async function getCustomer(id: number) {
 export async function updateCustomer(id: number, body: UpdateCustomerAdminBody) {
   try {
     const res = await http.patch<Customer>(`/customers/${id}`, body)
+    return res.data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** Cuenta de acceso (CTA-CLI, S5 §3.11.1). Solo el Administrador. */
+export async function getCustomerAccount(id: number) {
+  try {
+    const res = await http.get<CustomerAccount>(`/customers/${id}/cuenta`)
     return res.data
   } catch (error) {
     throw toApiError(error)

@@ -9,6 +9,7 @@ import type { Paginated } from '@/shared/types/pagination'
 import type { Customer } from '@/features/cashier'
 import type {
   Consumption,
+  CustomerAccount,
   CustomerListFilters,
   CustomerListItem,
   UpdateCustomerAdminBody,
@@ -16,6 +17,7 @@ import type {
 import {
   deactivateCustomer,
   getCustomer,
+  getCustomerAccount,
   getCustomerConsumptions,
   listCustomers,
   updateCustomer,
@@ -42,6 +44,13 @@ export const useCustomer = (id: number) =>
     retry: retryNetworkOnce,
   })
 
+export const useCustomerAccount = (id: number) =>
+  useQuery<CustomerAccount, ApiError>({
+    queryKey: customersKeys.account(id),
+    queryFn: () => getCustomerAccount(id),
+    retry: retryNetworkOnce,
+  })
+
 export const useCustomerConsumptions = (id: number, limit: number) =>
   useQuery<Paginated<Consumption>, ApiError>({
     queryKey: customersKeys.consumptions(id, limit),
@@ -56,6 +65,8 @@ export const useUpdateCustomerAdmin = () => {
     onSuccess: (customer) => {
       void queryClient.invalidateQueries({ queryKey: customersKeys.lists })
       queryClient.setQueryData(customersKeys.detail(customer.id), customer)
+      // Si cambió el mail, cambió también el de la cuenta
+      void queryClient.invalidateQueries({ queryKey: customersKeys.account(customer.id) })
     },
   })
 }

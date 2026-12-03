@@ -62,3 +62,15 @@ export type Consumption = {
   voidableUntil: string | null
   canVoid: boolean
 }
+
+/** GET /customers/:id/cuenta (CTA-CLI, contrato S5 §3.11.1). */
+export type CustomerAccount = {
+  accountId: number
+  email: string
+  role: 'CUSTOMER'
+  active: boolean
+  mustChangePassword: boolean
+  firstName: string
+  lastName: string
+  createdAt: string
+}

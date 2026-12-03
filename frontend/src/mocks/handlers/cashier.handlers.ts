@@ -149,6 +149,9 @@ const STAFF_EMAILS = [
 // el login de auth.handlers.ts la usa y responde mustChangePassword: true.
 export const initialPasswords = new Map<number, string>()
 
+// CTA-CLI: id del cliente de ejemplo que no tiene cuenta
+const CUSTOMER_WITHOUT_ACCOUNT_ID = 2
+
 // Igual que normalizeDocumentNumber del backend
 const normalizeDocument = (value: string) =>
   value.replace(/[\s.-]/g, '').toUpperCase()
@@ -962,6 +965,33 @@ export const cashierHandlers = [
       total: items.length,
       page,
       limit,
+    })
+  }),
+
+  // CTA-CLI: GET /api/customers/:id/cuenta (contrato S5 §3.11.1). Solo el Administrador.
+  http.get<{ id: string }>(`${API_URL}/customers/:id/cuenta`, async ({ request, params }) => {
+    await delay(250)
+    const path = new URL(request.url).pathname
+    const account = accountFromRequest(request)
+    if (!account) return errorResponse(401, 'Token inválido o vencido.', path, 'UNAUTHENTICATED')
+    if (account.role !== 'ADMIN') {
+      return errorResponse(403, 'No tenés permiso para realizar esta acción.', path, 'FORBIDDEN')
+    }
+    const customer = customers.find((c) => c.id === Number(params.id))
+    if (!customer) return errorResponse(404, 'No existe el cliente.', path)
+    // Un cliente cargado antes de que el alta creara la cuenta, para ver ese caso
+    if (customer.id === CUSTOMER_WITHOUT_ACCOUNT_ID) {
+      return errorResponse(404, 'El cliente no tiene cuenta.', path)
+    }
+    return HttpResponse.json({
+      accountId: 100 + customer.id,
+      email: customer.email,
+      role: 'CUSTOMER',
+      active: customer.active,
+      mustChangePassword: initialPasswords.has(customer.id),
+      firstName: customer.firstName,
+      lastName: customer.lastName,
+      createdAt: customer.createdAt,
     })
   }),
 
