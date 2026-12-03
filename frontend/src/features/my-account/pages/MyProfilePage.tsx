@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { LogoutDialog } from '@/features/auth'
 import { StatusText } from '@/shared/components/feedback/StatusText'
 import { Alert } from '@/shared/components/ui/Alert'
+import { Avatar } from '@/shared/components/ui/Avatar'
 import { Icon } from '@/shared/components/ui/Icon'
 import { ICONS } from '@/shared/components/ui/icons'
 import { cn } from '@/shared/lib/utils'
@@ -35,12 +36,21 @@ export function MyProfilePage() {
       <ClientPageHeader title="Mi perfil" />
 
       <div className="grid justify-items-center gap-1 text-center">
-        <span
-          aria-hidden="true"
-          className="mb-2 grid size-28 place-items-center rounded-full bg-gradient-to-br from-accent-500 to-accent-700 text-white shadow-lg shadow-accent-800/25 ring-4 ring-white"
-        >
-          <Icon d={ICONS.user} className="size-14" />
-        </span>
+        {profile.data ? (
+          <Avatar
+            firstName={profile.data.firstName}
+            lastName={profile.data.lastName}
+            photoUrl={profile.data.photoUrl}
+            className="mb-2 size-28 text-4xl shadow-lg ring-4 ring-white"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="mb-2 grid size-28 place-items-center rounded-full bg-gradient-to-br from-accent-500 to-accent-700 text-white shadow-lg shadow-accent-800/25 ring-4 ring-white"
+          >
+            <Icon d={ICONS.user} className="size-14" />
+          </span>
+        )}
         {profile.isPending ? (
           <StatusText>Cargando…</StatusText>
         ) : profile.isError ? (

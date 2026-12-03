@@ -54,7 +54,7 @@ const ADMIN_ORDERS: RewardListOrder[] = ['RECENT', 'OLDEST']
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024
 const INVALID_IMAGE_MESSAGE = 'Usá una imagen JPG, PNG o WebP de hasta 2 MB.'
 
-async function isValidImage(file: File) {
+export async function isValidImage(file: File) {
   if (file.size === 0 || file.size > MAX_PHOTO_BYTES) return false
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer())
   const starts = (signature: number[], offset = 0) =>

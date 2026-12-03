@@ -13,6 +13,8 @@ import {
   myCustomerMissionsFor,
 } from './cashier.handlers'
 import { withLevelBenefits } from './level-benefits.seed'
+import { customerPhotos } from './cashier.handlers'
+import { isValidImage } from './rewards.handlers'
 
 const STATUS_NAMES: Record<number, string> = {
   400: 'Bad Request',
@@ -147,6 +149,7 @@ const toProfile = (customer: (typeof customers)[number]): MyProfile => ({
   phone: customer.phone,
   dateOfBirth: customer.dateOfBirth,
   createdAt: customer.createdAt,
+  photoUrl: customerPhotos.get(customer.id) ?? null,
 })
 
 const isValidPhone = (value: string) => {
@@ -177,6 +180,32 @@ const extraFields = (body: Record<string, unknown>, allowed: string[]) =>
 
 
 export const myAccountHandlers = [
+  // FOTO-PERFIL (S5 §3.5.3)
+  http.put(`${API_URL}/customers/me/foto`, async ({ request }) => {
+    await delay(400)
+    const caller = requireCustomer(request)
+    if ('error' in caller) return caller.error
+    const form = await request.formData().catch(() => null)
+    const photo = form?.get('photo')
+    if (!(photo instanceof File) || !(await isValidImage(photo))) {
+      return HttpResponse.json(
+        { statusCode: 400, message: 'Usá una imagen JPG, PNG o WebP de hasta 2 MB.', code: 'INVALID_IMAGE' },
+        { status: 400 },
+      )
+    }
+    const photoUrl = URL.createObjectURL(photo)
+    customerPhotos.set(caller.customer.id, photoUrl)
+    return HttpResponse.json({ photoUrl })
+  }),
+
+  http.delete(`${API_URL}/customers/me/foto`, async ({ request }) => {
+    await delay(300)
+    const caller = requireCustomer(request)
+    if ('error' in caller) return caller.error
+    if (!customerPhotos.delete(caller.customer.id)) return errorResponse(404, 'No tenés foto de perfil.', request)
+    return new HttpResponse(null, { status: 204 })
+  }),
+
   http.get(`${API_URL}/customers/me`, async ({ request }) => {
     await delay(300)
     const caller = requireCustomer(request)

@@ -29,6 +29,27 @@ export async function updateMyProfile(body: UpdateMyProfileBody) {
   }
 }
 
+/** PUT /customers/me/foto (S5 §3.5.3): multipart con el campo `photo`. */
+export async function uploadMyPhoto(file: File) {
+  const form = new FormData()
+  form.append('photo', file)
+  try {
+    const res = await http.put<{ photoUrl: string }>('/customers/me/foto', form)
+    return res.data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** DELETE /customers/me/foto: 204. */
+export async function deleteMyPhoto() {
+  try {
+    await http.delete('/customers/me/foto')
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
 /** GET /customers/me/puntos (§3.10.1): saldo, nivel y vencimientos. */
 export async function getMyPoints() {
   try {

@@ -13,6 +13,7 @@ import { ConsumptionDetailModal } from '@/features/consumptions'
 import { CustomerMissionsPanel, useCustomerMissions } from '@/features/missions'
 import { StatusText } from '@/shared/components/feedback/StatusText'
 import { AdminPanel } from '@/shared/components/ui/AdminPanel'
+import { Avatar } from '@/shared/components/ui/Avatar'
 import { Alert, AlertMessages } from '@/shared/components/ui/Alert'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
@@ -132,6 +133,14 @@ export function CustomerDetailPage() {
           llegando a 32 px del borde de abajo */}
       <AdminPanel
         title={`${data.firstName} ${data.lastName}`}
+        titleSuffix={
+          <Avatar
+            firstName={data.firstName}
+            lastName={data.lastName}
+            photoUrl={data.photoUrl}
+            className="size-12 text-base"
+          />
+        }
         className="min-h-[calc(100svh-8rem-3.5rem)]"
         actions={
           <div className="flex flex-wrap gap-2">

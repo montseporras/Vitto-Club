@@ -64,7 +64,11 @@ export const useUpdateCustomerAdmin = () => {
     mutationFn: ({ id, body }) => updateCustomer(id, body),
     onSuccess: (customer) => {
       void queryClient.invalidateQueries({ queryKey: customersKeys.lists })
-      queryClient.setQueryData(customersKeys.detail(customer.id), customer)
+      // El PATCH no trae photoUrl: se conserva la que ya estaba
+      queryClient.setQueryData<Customer>(customersKeys.detail(customer.id), (previous) => ({
+        ...previous,
+        ...customer,
+      }))
       // Si cambió el mail, cambió también el de la cuenta
       void queryClient.invalidateQueries({ queryKey: customersKeys.account(customer.id) })
     },
