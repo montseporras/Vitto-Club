@@ -16,7 +16,7 @@ export type RedemptionStatusGroup = 'CONFIRMED' | 'FINISHED'
 export type RedemptionOrigin = 'APP' | 'COUNTER'
 
 // Snapshot del nombre y de los puntos al confirmar
-type RedemptionReward = { id: number; name: string; points: number }
+type RedemptionReward = { id: number; name: string; points: number; photoUrl: string | null }
 
 // Lo que ve el Cliente de un canje (§3.6.2, columna "Lo ve el Cliente")
 type RedemptionCommon = {
