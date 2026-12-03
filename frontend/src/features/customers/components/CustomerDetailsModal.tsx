@@ -28,6 +28,7 @@ import {
   type UpdateCustomerFormInput,
   type UpdateCustomerFormOutput,
 } from '../schemas/update-customer.schema'
+import { CustomerAccountSection } from './CustomerAccountSection'
 import type { CustomerListItem, UpdateCustomerAdminBody } from '../types/customers'
 
 const EDITABLE_FIELDS = ['firstName', 'lastName', 'email', 'phone'] as const
@@ -260,6 +261,7 @@ export function CustomerDetailsModal({
               <p>
                 <strong>Estado:</strong> {customer.active ? 'Activo' : 'Inactivo'}
               </p>
+              <CustomerAccountSection customerId={customer.id} />
             </div>
           )}
 
