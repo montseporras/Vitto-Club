@@ -14,6 +14,8 @@ export type Customer = {
   active: boolean
   deactivatedAt: string | null
   createdAt: string
+  /** URL firmada; llega en GET /customers/:id y /by-document (S5 §3.5.3) */
+  photoUrl?: string | null
 }
 
 /** Body de POST /api/customers (RF-015). Igual a CreateCustomerDto del backend. */

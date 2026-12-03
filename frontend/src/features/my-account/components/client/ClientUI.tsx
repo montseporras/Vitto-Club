@@ -3,12 +3,15 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/features/auth'
+import { Avatar } from '@/shared/components/ui/Avatar'
 import { Icon } from '@/shared/components/ui/Icon'
 import { ICONS } from '@/shared/components/ui/icons'
 import { formatInteger } from '@/shared/lib/numbers'
 import { cn } from '@/shared/lib/utils'
 import { clientStyles } from '@/styles/ui'
+import { useMyProfile } from '../../api/my-account.queries'
 import { whatsappUrl } from '../../lib/contact'
+import { CUSTOMER_PATHS } from '../../lib/paths'
 
 /**
  * Encabezado de la pantalla: "Volver" (si la pantalla está adentro de otra), el título y, a la
@@ -37,7 +40,24 @@ export function ClientPageHeader({ title, backTo }: { title: string; backTo?: st
         <Icon d={ICONS.whatsapp} className="size-4 shrink-0 text-[#1e9e55]" />
         Consultas y reservas
       </a>
+      <HeaderAvatar />
     </header>
+  )
+}
+
+/** El avatar del encabezado (S5 §3.5.3): lleva a Mi perfil. */
+function HeaderAvatar() {
+  const profile = useMyProfile()
+  if (!profile.data) return null
+  return (
+    <Link to={CUSTOMER_PATHS.profile} aria-label="Mi perfil" title="Mi perfil" className="shrink-0 rounded-full">
+      <Avatar
+        firstName={profile.data.firstName}
+        lastName={profile.data.lastName}
+        photoUrl={profile.data.photoUrl}
+        className="size-10 text-sm"
+      />
+    </Link>
   )
 }
 

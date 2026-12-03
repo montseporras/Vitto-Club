@@ -10,10 +10,12 @@ import type {
 import {
   changeMyPassword,
   claimMissionReward,
+  deleteMyPhoto,
   getMyMissions,
   getMyPoints,
   getMyProfile,
   updateMyProfile,
+  uploadMyPhoto,
 } from './my-account.api'
 import { myAccountKeys } from './my-account.keys'
 
@@ -25,6 +27,23 @@ export const useMyProfile = () =>
 
 export const useMyPoints = () =>
   useQuery({ queryKey: myAccountKeys.points(), queryFn: getMyPoints })
+
+/** Foto de perfil (S5 §3.5.3): después de subir o quitar se vuelve a pedir el perfil. */
+export const useUploadMyPhoto = () => {
+  const qc = useQueryClient()
+  return useMutation<{ photoUrl: string }, ApiError, File>({
+    mutationFn: uploadMyPhoto,
+    onSuccess: () => qc.invalidateQueries({ queryKey: myAccountKeys.profile() }),
+  })
+}
+
+export const useRemoveMyPhoto = () => {
+  const qc = useQueryClient()
+  return useMutation<void, ApiError, void>({
+    mutationFn: deleteMyPhoto,
+    onSettled: () => qc.invalidateQueries({ queryKey: myAccountKeys.profile() }),
+  })
+}
 
 /**
  * Reclama la recompensa (§3.3.3). Con éxito o con error se vuelven a pedir las misiones y el

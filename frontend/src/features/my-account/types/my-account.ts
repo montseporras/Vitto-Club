@@ -15,6 +15,8 @@ export type MyProfile = {
   dateOfBirth: string | null
   /** ISO UTC */
   createdAt: string
+  /** URL firmada que vence a la hora; null sin foto (S5 §3.5.3) */
+  photoUrl: string | null
 }
 
 /**

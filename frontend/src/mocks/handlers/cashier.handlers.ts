@@ -149,6 +149,10 @@ const STAFF_EMAILS = [
 // el login de auth.handlers.ts la usa y responde mustChangePassword: true.
 export const initialPasswords = new Map<number, string>()
 
+// FOTO-PERFIL: foto de cada cliente (id -> URL del navegador)
+export const customerPhotos = new Map<number, string>()
+const withPhoto = (customer: Customer) => ({ ...customer, photoUrl: customerPhotos.get(customer.id) ?? null })
+
 // CTA-CLI: id del cliente de ejemplo que no tiene cuenta
 const CUSTOMER_WITHOUT_ACCOUNT_ID = 2
 
@@ -890,7 +894,7 @@ export const cashierHandlers = [
         url.pathname,
       )
     }
-    return HttpResponse.json(customer)
+    return HttpResponse.json(withPhoto(customer))
   }),
 
   // CLI-ADM: GET /api/customers (contrato §3.8.1). q, level y sort nuevos; cada ítem trae
@@ -1000,7 +1004,7 @@ export const cashierHandlers = [
     await delay(250)
     const access = checkCustomerAccess(request, params.id)
     if (access.error) return access.error
-    return HttpResponse.json(access.customer)
+    return HttpResponse.json(withPhoto(access.customer))
   }),
 
   // CLI-ADM: PATCH /api/customers/:id (contrato §3.8.2). Solo el Administrador (S4 §4, D-02).
