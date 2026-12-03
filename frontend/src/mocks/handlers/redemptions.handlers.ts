@@ -50,7 +50,12 @@ function toRedemption(seed: Seed): Redemption {
     createdAt: new Date(seed.createdAt).toISOString(),
     expiresAt: new Date(expiresAt).toISOString(),
     status: seed.status,
-    reward: { id: seed.rewardId ?? seed.id, name: seed.rewardName, points: seed.points },
+    reward: {
+      id: seed.rewardId ?? seed.id,
+      name: seed.rewardName,
+      points: seed.points,
+      photoUrl: rewardSeeds.find((item) => item.id === seed.rewardId)?.photoUrl ?? null,
+    },
     customer: customerOf(seed.customerId),
     origin,
     confirmedBy: origin === 'COUNTER' ? (seed.confirmedBy ?? EMPLOYEE) : null,

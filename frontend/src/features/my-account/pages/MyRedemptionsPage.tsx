@@ -4,7 +4,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useMyRedemptions, type MyRedemption } from '@/features/redemptions'
-import { useMyCatalog } from '@/features/rewards'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { StatusText } from '@/shared/components/feedback/StatusText'
 import { Alert } from '@/shared/components/ui/Alert'
@@ -68,11 +67,6 @@ export function MyRedemptionsPage() {
   const [showingCode, setShowingCode] = useState<MyRedemption | null>(null)
   const [cancelling, setCancelling] = useState<MyRedemption | null>(null)
   const redemptions = useMyRedemptions(RECENT_FILTERS)
-  // Las fotos salen del catálogo: el canje guarda solo el nombre y los puntos de la recompensa
-  const catalog = useMyCatalog('ALL')
-  const photoOf = (rewardId: number) =>
-    catalog.data?.items.find((reward) => reward.id === rewardId)?.photoUrl ?? null
-
   const recent = redemptions.data?.items.slice(0, RECENT_COUNT) ?? []
 
   return (
@@ -115,7 +109,7 @@ export function MyRedemptionsPage() {
                 <RedemptionRow
                   key={redemption.id}
                   redemption={redemption}
-                  photoUrl={photoOf(redemption.reward.id)}
+                  photoUrl={redemption.reward.photoUrl}
                   onShowCode={setShowingCode}
                 />
               ))}
