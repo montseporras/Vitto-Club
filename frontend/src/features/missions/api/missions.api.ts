@@ -1,3 +1,4 @@
+import { TABLE_PAGE_SIZE } from '@/shared/lib/pagination'
 import { toApiError } from '@/shared/api/ApiError'
 import { http } from '@/shared/api/http'
 import type { Paginated } from '@/shared/types/pagination'
@@ -12,7 +13,6 @@ import type {
   UpdateMissionResponse,
 } from '../types/mission'
 
-export const MISSIONS_PAGE_SIZE = 10
 
 export async function listMissions(
   filters: MissionListFilters,
@@ -24,7 +24,7 @@ export async function listMissions(
         phase: filters.phase || undefined,
         order: filters.order,
         page: filters.page,
-        limit: filters.limit ?? MISSIONS_PAGE_SIZE,
+        limit: filters.limit ?? TABLE_PAGE_SIZE,
       },
     })
     return data

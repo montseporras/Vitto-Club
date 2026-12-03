@@ -66,7 +66,7 @@ type RangePaginationProps = {
   onChange: (page: number) => void
   disabled?: boolean
   className?: string
-  /** Para medir su alto (useRowsThatFit). */
+  /** Referencia al paginado. */
   ref?: Ref<HTMLElement>
 }
 

@@ -18,10 +18,10 @@ import {
   TableRow,
 } from '@/shared/components/ui/Table'
 import { useDebounce } from '@/shared/hooks/useDebounce'
-import { useClampPage, useRowsThatFit } from '@/shared/hooks/useRowsThatFit'
+import { useClampPage } from '@/shared/hooks/useRowsThatFit'
 import { formatInteger } from '@/shared/lib/numbers'
+import { TABLE_PAGE_SIZE } from '@/shared/lib/pagination'
 import { useMissions } from '../api/missions.queries'
-import { MISSIONS_PAGE_SIZE } from '../api/missions.api'
 import { MissionCreateModal } from '../components/MissionCreateModal'
 import { MissionDetailModal } from '../components/MissionDetailModal'
 import {
@@ -57,9 +57,7 @@ export function MissionsAdminPage() {
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const detailTriggerRef = useRef<HTMLTableRowElement | null>(null)
   const query = useDebounce(search.trim(), 300)
-  const areaRef = useRef<HTMLDivElement>(null)
-  const pagerRef = useRef<HTMLElement>(null)
-  const limit = useRowsThatFit({ areaRef, pagerRef, initial: MISSIONS_PAGE_SIZE })
+  const limit = TABLE_PAGE_SIZE
 
   const missions = useMissions({ q: query, phase, order, page, limit })
   const data = missions.data
@@ -155,7 +153,7 @@ export function MissionsAdminPage() {
           </div>
         </div>
 
-        <div ref={areaRef} className="mt-5" aria-live="polite">
+        <div className="mt-5" aria-live="polite">
           {missions.isPending && <StatusText>Cargando misiones…</StatusText>}
 
           {missions.isError && (
@@ -258,7 +256,6 @@ export function MissionsAdminPage() {
 
         {data && !missions.isError && data.items.length > 0 && (
           <RangePagination
-            ref={pagerRef}
             page={data.page}
             total={data.total}
             pageSize={data.limit}
