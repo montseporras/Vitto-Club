@@ -227,7 +227,7 @@ export function CustomerDetailPage() {
         <div
           role="tablist"
           aria-label="Actividad del cliente"
-          className={cn(segmentedTabsStyles.group, 'mt-7 max-w-[460px]')}
+          className={cn(segmentedTabsStyles.group, 'mt-7 max-w-[620px] grid-cols-3')}
         >
           {(
             [
