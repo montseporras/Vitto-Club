@@ -68,9 +68,10 @@ describe('describeMovement() — CA-26.2', () => {
       points: -150,
       consumptionId: null,
       lot: null,
-      redemption: { rewardName: 'Café + medialuna' },
+      redemption: { rewardName: 'Café + medialuna', code: 'K7MP2X' },
     });
     expect(describeMovement(record)).toBe('Canje: Café + medialuna');
+    expect(toMovementView(record).redemptionCode).toBe('K7MP2X');
   });
 
   it('MISSION_REWARD → Recompensa de misión: {misión} (S5 §2.7)', () => {
