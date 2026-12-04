@@ -33,6 +33,8 @@ export function ProfilePhotoEditor({ profile }: { profile: MyProfile }) {
         previewClassName="size-22 rounded-full"
         chooseLabel="Cambiar foto"
         removeLabel="Quitar foto"
+        // Se encuadra en un círculo, como se ve; el archivo sale cuadrado de hasta 800 × 800 px
+        crop={{ aspect: 1, shape: 'circle', width: 800, height: 800 }}
         hint="JPG, PNG o WebP de hasta 2 MB."
         error={upload.error?.message ?? remove.error?.message}
         disabled={busy}

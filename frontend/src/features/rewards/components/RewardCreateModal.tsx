@@ -545,6 +545,8 @@ export function RewardCreateModal({
           {/* US-34: foto con vista previa, "Elegir imagen" y "Quitar" (S5 §3.5.2) */}
           <ImagePicker
             label="Foto que ven los clientes"
+            // Los clientes la ven en 4:3 (catálogo y detalle)
+            crop={{ aspect: 4 / 3, width: 1200, height: 900 }}
             photoUrl={reward?.photoUrl ?? null}
             previewAlt="Foto de la recompensa"
             placeholder={

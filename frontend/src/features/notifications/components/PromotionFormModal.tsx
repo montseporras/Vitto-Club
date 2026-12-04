@@ -32,13 +32,18 @@ import type { Promotion, PromotionPhotoKind } from '../types/promotions'
 type PhotoChange = { kind: 'file'; file: File } | { kind: 'remove' } | null
 
 // Tamaños recomendados: 16:9 para el carrusel y 4:5 para el detalle (se recortan para llenar el espacio)
-const PHOTO_SPECS: Record<PromotionPhotoKind, { label: string; hint: string; preview: string }> = {
+const PHOTO_SPECS: Record<
+  PromotionPhotoKind,
+  { label: string; hint: string; preview: string; crop: { aspect: number; width: number; height: number } }
+> = {
   horizontal: {
+    crop: { aspect: 16 / 9, width: 1600, height: 900 },
     label: 'Foto horizontal (la ven en el Inicio)',
     hint: 'Recomendado: 1600 × 900 px (horizontal, 16:9). JPG, PNG o WebP de hasta 2 MB.',
     preview: 'h-[72px] w-32 rounded-[12px]',
   },
   vertical: {
+    crop: { aspect: 4 / 5, width: 1080, height: 1350 },
     label: 'Foto vertical (la ven al abrir la promoción)',
     hint: 'Recomendado: 1080 × 1350 px (vertical, 4:5). JPG, PNG o WebP de hasta 2 MB.',
     preview: 'h-[100px] w-20 rounded-[12px]',
@@ -155,6 +160,7 @@ export function PromotionFormModal({ promotion, onClose }: PromotionFormModalPro
         previewClassName={spec.preview}
         placeholder={<GenericPhoto className={spec.preview} />}
         hint={spec.hint}
+        crop={spec.crop}
         error={photoErrors[kind]}
         disabled={pending}
         onSelect={(file) => {
