@@ -17,6 +17,8 @@
 > Sprint 5 porque no quedaron hechos antes (decisión S5-6): **FOTO-PERFIL**, **NIV-BEN** (beneficios de los
 > niveles), **CTA-CLI** (cuentas de clientes, RF-08), **CI** (integración continua) y el **ARRASTRE-S4**.
 >
+> **Versión 4 (21/11/2026).** Registra lo que se construyó en develop y no estaba en la v3, a pedido de Deni (S5-59 a S5-63): las propuestas fijas del local en el Inicio del Cliente, el paginado de 6 filas, el rediseño de la vista del Cliente con Ayuda y contacto por WhatsApp (US-60 y US-61), las mejoras transversales de experiencia de uso y el seed de datos de demo. No cambia ninguna ruta ni respuesta.
+>
 > **Versión 3 (12/11/2026, tarde).** Suma los cambios del prototipo que pidió Deni después de la v2 (S5-51 a
 > S5-58):
 > - **Estadísticas** rediseñadas: pestañas a lo ancho con un total cada una; Clientes sin gráficos y con la
@@ -38,8 +40,13 @@
 > - las estadísticas se piden **por mes**, con gráficos de torta y barras, y el PDF se arma **con las secciones
 >   elegidas** ([3.9](#39-estadísticas-y-reporte-pdf-us-51-a-us-55)).
 >
-> **Todo está decidido (✅)** salvo **S5-52** (con qué se compara el mes en curso), que se tomó con la propuesta
-> y falta que Deni la confirme. El resto de lo abierto es documentación fuera del repo ([10](#10-pendientes)).
+> **Todo está decidido (✅).** **S5-52** (con qué se compara el mes en curso) la confirmó Deni el 12/11: contra
+> los mismos días del mes anterior. Lo único abierto es documentación fuera del repo ([10](#10-pendientes)).
+>
+> **Revisión del 12/11/2026 (noche).** Control de coherencia a pedido de Deni, sin cambios de endpoints: S5-52
+> confirmada; `CustomerMission.id` puede venir en `null` para el personal ([3.3.1](#331-tipo-customermission));
+> las franjas horarias de S5-22 quedan escritas como en [3.9.2](#392-get-apiestadisticasconsumos-us-52-rf-055);
+> `GET /misiones/:id/completadas` es solo de US-29.
 >
 > **Como es el último sprint**, las secciones [4](#4-información-general),
 > [5](#5-convenciones-de-respuestas-y-códigos-de-error) y [6](#6-códigos-http) están **completas**: valen para
@@ -55,8 +62,8 @@
 - "UI" es el texto que muestra la pantalla. "API" es el valor que viaja en el JSON.
 - Las decisiones se citan como "decisión S5-N" y están en la [8.3](#83-decisiones-del-sprint-5). Las de los
   sprints anteriores siguen valiendo ("decisión #N" del S3, "S4-N" del S4).
-- **Numeración de historias:** la del Seguimiento v1.5 (US-56 registrar auditoría, US-57 consultar,
-  US-58 autorregistro, US-59 perfil).
+- **Numeración de historias:** la que rige desde el Seguimiento v1.5 y sigue en el v1.7 (US-56 registrar
+  auditoría, US-57 consultar, US-58 autorregistro, US-59 perfil).
 - **Máquinas de estado:** los nombres salen de la sección 9 de la Definición del Producto. Misión mensual por
   cliente: **En progreso, Completada, Reclamada, Vencida**.
 - **No queda nada "Próximamente":** es el último sprint (S5-33). Lo que no esté en este contrato ni en un RF
@@ -115,7 +122,7 @@ Todas las rutas cuelgan de `/api`. **A** = Administrador, **C** = Cajero, **Cl**
 |---|---|---|---|---|---|
 | 1 | `GET` | `/misiones` | A | Listado de misiones, con búsqueda, filtro y orden | US-28, US-29 |
 | 2 | `GET` | `/misiones/:id` | A | Detalle y datos para editar | US-29 |
-| 3 | `GET` | `/misiones/:id/completadas` | A | Clientes que la completaron en un mes (detalle de la misión) | US-29, US-33 |
+| 3 | `GET` | `/misiones/:id/completadas` | A | Clientes que la completaron en un mes (detalle de la misión) | US-29 |
 | 4 | `POST` | `/misiones` | A | Crear misión mensual | US-28 |
 | 5 | `PATCH` | `/misiones/:id` | A | Editar misión | US-29 |
 | 6 | `PATCH` | `/misiones/:id/eliminar` | A | Dar de baja (lógica) | US-29 |
@@ -309,7 +316,7 @@ por consumos" (RF-028 y Glosario del Plan de Proyecto, S5-9).
 | `q` | Parte del nombre, sin mayúsculas ni tildes (máx. 80) |
 | `phase` | `RUNNING` · `UPCOMING` · `FINISHED` · sin valor = todas las no dadas de baja |
 | `order` | `RECENT` (por defecto) · `OLDEST`: por `createdAt` descendente o ascendente (S5-45). Otro valor → `400` |
-| `page` / `limit` | 1 / 10, máximo 100. La pantalla manda en `limit` las filas que entran en su alto (S5-57) |
+| `page` / `limit` | 1 / 10, máximo 100. La pantalla usa limit=6 (S5-60) |
 
 Respuesta `{ items: Mission[], total, page, limit }`.
 
@@ -468,7 +475,7 @@ se revierte: la recompensa ganada no se quita.
 
 | Campo | Tipo | Nulo | Descripción |
 |---|---|---|---|
-| `id` | number | No | Id de la asignación (no de la misión) |
+| `id` | number | Solo en [3.3.4](#334-get-apicustomersidmisiones-a-c) | Id de la asignación (no de la misión). En las rutas del Cliente nunca es `null`. En `GET /customers/:id/misiones` es `null` en las misiones en curso que el cliente todavía no tiene asignadas |
 | `mission` | `{ id, name, description }` | No | |
 | `period` | string | No | `YYYY-MM` |
 | `objectiveType`, `target`, `daysOfWeek`, `timeFrom`, `timeTo`, `rewardPoints` | | | **Snapshot** de la misión al asignarla |
@@ -665,7 +672,7 @@ RF-013: "definir promociones especiales aplicables al programa (por ejemplo, vin
 viernes o a la merienda buffet de los domingos)". RF-052: "enviar notificaciones de promociones".
 
 **Una promoción es un correo informativo** (S5-16): **no cambia los puntos** de ningún consumo. **No se guarda
-como catálogo** (S5-36): no hay listado de promociones, ni edición, ni baja, ni tarjeta para el Cliente. Cada vez
+como catálogo** (S5-36): no hay listado de promociones, ni edición, ni baja, ni tarjeta para el Cliente (las propuestas fijas del Inicio son contenido del frontend, S5-59). Cada vez
 que el Administrador quiere comunicar una promoción, escribe el asunto y el mensaje **desde cero** (S5-37), elige
 **a quién** va (todos los clientes activos o los de un nivel) y **cuándo** sale (ahora o en una fecha y hora,
 S5-39). Lo único que queda guardado es el **envío** (para poder programarlo) y, cuando sale, cada correo en el
@@ -893,7 +900,7 @@ tenga 0.
 - **`previousMonth`** (S5-51): los mismos siete totales del **mes anterior**, para la variación de las
   tarjetas. En un **mes cerrado** es el mes anterior completo. En el **mes en curso** son los **mismos días**
   del mes anterior (del 1 al día de hoy; si el mes anterior es más corto, hasta su último día), para no comparar
-  medio mes contra uno entero (S5-52, **a confirmar**). Si el mes anterior es anterior a enero del año pasado,
+  medio mes contra uno entero (S5-52). Si el mes anterior es anterior a enero del año pasado,
   igual se calcula.
 
 #### 3.9.4 `GET /api/estadisticas/programa` (US-54, RF-057)
@@ -1045,7 +1052,7 @@ nuevas.
 |---|---|
 | Menú de Administración | "Misiones" y "Estadísticas y reportes" dejan de estar deshabilitados |
 | Configuración | "Notificaciones" deja de estar deshabilitada (mensajes, promociones e historial). **No hay opción "Promociones"** (S5-36). En "Puntos", la tarjeta "Clientes frecuentes" y el campo "Beneficio" en Niveles; las tarjetas de Puntos son **compactas**: menos aire entre el contenido, el botón y los bordes (S5-41) |
-| Vista del Cliente | Pestaña "Misiones" habilitada; tarjeta Misiones en Inicio (**sin tarjeta de Promociones**, S5-36); beneficio del nivel; foto en el encabezado y en Mi perfil |
+| Vista del Cliente | Pestaña "Misiones" habilitada; tarjeta Misiones en Inicio (sin promociones del sistema, S5-36; con las propuestas fijas del local, S5-59). Navegación, perfil, ayuda y WhatsApp: S5-61; beneficio del nivel; foto en el encabezado y en Mi perfil |
 | Encabezado del Administrador | **Sin botón "Volver"** (S5-41). Todos los modales tienen su cruz para cerrar |
 | Recompensas (Administrador) | Filtro **Orden**: Más recientes (por defecto) · Más antiguas (S5-45) |
 | Cliente → Mis canjes | Filtro Fecha: Cualquiera · Hoy · Últimos 7 días · Este mes · **Elegir fechas** (calendario de inicio y fin, como Consumos; S5-41) |
@@ -1058,7 +1065,7 @@ nuevas.
 | Movimientos (todas las vistas) | Tipos `MISSION_REWARD` y `BIRTHDAY_BONUS` |
 | `GET /movimientos-de-puntos` | Se elimina (S5-13) |
 | **Todas las pantallas del Administrador** (S5-56) | Mismo **recuadro**, **título** y **tabla** que Auditoría: recuadro blanco con borde `#f0d9c4`, radio 18 px y 22 px de margen interno; título de 20 px, en negrita y marrón `#5a2a14`; encabezado de tabla de 13 px y filas de 14 px. El recuadro llega **hasta abajo de la pantalla**, con el mismo espacio abajo que arriba. Recompensas, Canjes, Misiones, Clientes, Estadísticas, Auditoría y Consumos |
-| **Listados con paginado** (S5-57) | Recompensas, Canjes, Misiones, Consumos y Auditoría: la cantidad de filas por página es **la que entra en el alto de la pantalla** (mínimo 3), y "Mostrando…", Anterior y Siguiente quedan **siempre a la vista**, abajo del recuadro. La pantalla manda esa cantidad en `limit`; el backend no cambia. Se recalcula al cambiar el tamaño de la ventana |
+| **Listados con paginado** (S5-57) | Recompensas, Canjes, Misiones, Clientes, Consumos, Auditoría, historial de Notificaciones y movimientos de la ficha: 6 filas por página, con «Mostrando a–b de N», Anterior y Siguiente. La pantalla manda limit=6; el backend no cambia (S5-60). |
 
 Lo que de esta tabla cambia pantallas de **sprints anteriores** (Clientes, Auditoría, Consumos, Recompensas y
 Canjes) está detallado, con lo que reemplaza de los contratos y las historias del Sprint 3 y del Sprint 4, en
@@ -1249,7 +1256,7 @@ Vale para **todo el sistema** (Sprints 1 a 5).
 | **Fechas de salida** | ISO 8601 en UTC. Fechas sin hora en `YYYY-MM-DD`. Horas sin fecha en `HH:mm`. La pantalla muestra `dd/mm/aaaa hh:mm` en hora de Argentina |
 | **Montos** | Número JSON con hasta 2 decimales. Sin código de moneda |
 | **Puntos** | Siempre enteros. Con signo en los movimientos |
-| **Paginación** | `page` (≥ 1, por defecto 1) y `limit` (1–100; por defecto 20, o el que diga cada endpoint). Respuesta `{ items, total, page, limit }`. Las pantallas del Administrador mandan en `limit` las filas que entran en su alto (S5-57) |
+| **Paginación** | `page` (≥ 1, por defecto 1) y `limit` (1–100; por defecto 20, o el que diga cada endpoint). Respuesta `{ items, total, page, limit }`. Las pantallas del Administrador mandan limit=6 (S5-60) |
 | **Orden de las rutas** | `/customers/me/…` antes que `/customers/:id/…`; las palabras fijas (`/recompensas/disponibles`) antes que `/:id` |
 | **Transacciones** | Todo lo que escribe va en la transacción ambiente (`PrismaTransactionRunner`), con la auditoría y los eventos de dominio. Los correos, las subidas a Cloudinary y los PDF van **fuera** |
 | **Bloqueos** | `customer_points` en todo lo que mueve puntos. Al usar un canje: recompensa → canje → saldo. Al confirmar un canje: la recompensa. Al reclamar una misión: asignación → saldo |
@@ -1414,6 +1421,9 @@ cliente no tiene cuenta.", "La recompensa no tiene foto.", "No tenés foto de pe
 | 20 | Paginado de Recompensas, Canjes, Misiones, Consumos y Auditoría | Fijo (8 o 10) y "Siguiente" debajo de la tabla, a veces fuera de la pantalla | Las filas que entran en la pantalla; "Siguiente" siempre a la vista (S5-57) |
 | 21 | `GET /estadisticas/clientes` | `last6Months` con `withConsumptions` | `last6Months` con `newFrequent` (S5-53) |
 | 22 | `GET /estadisticas/puntos` | Solo el mes | + `previousMonth` (S5-51, S5-52) |
+| 23 | Vista del Cliente | Pestañas del Sprint 4 y perfil en una pantalla | Cuatro secciones, perfil dividido, Ayuda y WhatsApp (S5-61) |
+| 24 | Experiencia general |  | Cambios sin guardar, deshacer, validación en vivo, carga y despedida (S5-62) |
+| 25 | Backend |  | npm run seed:demo (S5-63) |
 
 ---
 
@@ -1433,7 +1443,7 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 | 4 | El orden "Más recientes" usa el orden de alta de los datos de ejemplo | `order=RECENT` por `createdAt` |
 | 5 | "Exportar reporte PDF" muestra un toast de descarga | Baja el archivo de [3.9.5](#395-get-apiestadisticasreportepdf-us-55-rf-058) |
 | 6 | `ConfigPromociones.html` ya no existe y la tarjeta de promociones del Inicio del Cliente se sacó | Igual: no hay catálogo de promociones (S5-36) |
-| 7 | La variación del mes en curso se compara contra el mes anterior **completo**, y la conversión de los nuevos sale de una cuenta de ejemplo | Mes en curso: contra los **mismos días** del anterior (S5-52); la conversión la calcula el backend (`newFrequent`) |
+| 7 | La variación del mes en curso se compara contra el mes anterior **completo** (el prototipo no tiene días reales), y la conversión de los nuevos sale de una cuenta de ejemplo | Mes en curso: contra los **mismos días** del anterior (S5-52); la conversión la calcula el backend (`newFrequent`) |
 | 8 | La "Nota del prototipo" de cada pantalla está en el menú lateral, plegada, y "Simular fin de mes" está ahí (S5-58) | No es parte del diseño: la app no tiene esa nota |
 
 ### 8.2 Reglas de negocio que el backend tiene que garantizar (no solo la pantalla)
@@ -1462,7 +1472,7 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 
 | # | Tema | Decisión | Quién / cuándo |
 |---|---|---|---|
-| S5-1 | Foto de perfil del Cliente | **Entra en el Sprint 5** (no estaba en ningún sprint anterior). Hay que sumarla a RF-065 / US-59 en los documentos del producto | Deni, 09/11 |
+| S5-1 | Foto de perfil del Cliente | **Se hace en el Sprint 5** (ítem FOTO-PERFIL). Hay que sumarla a RF-065 / US-59 en los documentos del producto | Deni, 09/11 |
 | S5-2 | Beneficios de los niveles (RF-029) | **Entran en el Sprint 5**: no se hicieron en US-27 | Deni, 09/11 |
 | S5-3 | Cuentas de los clientes (RF-08) | El Administrador **tiene que poder verlas** | Deni, 09/11 |
 | S5-4 | Misión sin recompensa | **Completada es estado final** | Deni, 09/11 |
@@ -1483,7 +1493,7 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 | S5-19 | Asignación de misiones (PD-14) | En el primer consumo o consulta del mes; sin mes de fin, se repite todos los meses | Deni, 09/11 |
 | S5-20 | Editar o eliminar una misión con progreso (PD-15) | Editar: el objetivo y la recompensa rigen desde el mes siguiente. Eliminar: En progreso → Vencida; Completadas con recompensa → Reclamadas (Sistema) | Deni, 09/11 |
 | S5-21 | Anular un consumo y las misiones (PD-13) | Resta el avance solo en las del mismo mes que sigan En progreso | Deni, 09/11 |
-| S5-22 | Estadísticas (PD-9) | "Frecuente": el mínimo de consumos **se configura en Configuración del programa** (por defecto 3). Franjas de 4 horas. Activo = no dado de baja | Deni, 09/11 |
+| S5-22 | Estadísticas (PD-9) | "Frecuente": el mínimo de consumos **se configura en Configuración del programa** (por defecto 3). Cinco franjas horarias: 00:00–08:00 y cuatro de 4 horas hasta las 24:00 ([3.9.2](#392-get-apiestadisticasconsumos-us-52-rf-055)). Activo = no dado de baja | Deni, 09/11 |
 | S5-23 | Foto de perfil (PD-12) | La ven **el Cliente, el Cajero y el Administrador**. URL firmada de Cloudinary | Deni, 09/11 |
 | S5-24 | Dependencia `cloudinary` | **Autorizada** | Deni, 09/11 |
 | S5-25 | Cumpleaños (PD-18) | **Regala puntos**: configurable en Configuración → Notificaciones, por defecto 100 (0 = no regala) | Deni, 09/11 |
@@ -1513,13 +1523,18 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 | S5-49 | Reporte PDF | Un modal elige las **secciones** (Clientes, Consumos, Puntos, Programa) con "Seleccionar todo" / "Deseleccionar todo" | Deni, 12/11 |
 | S5-50 | Torta de misiones | Sin la aclaración "a fin de mes se reclama sola"; "En progreso" **solo en el mes en curso** | Deni, 12/11 |
 | S5-51 | Pantalla de Estadísticas | Pestañas a lo ancho con un total cada una; **Clientes sin gráficos** y con la conversión de los nuevos; Consumos con los dos gráficos **lado a lado**; Puntos con la **variación contra el mes anterior** en cada tarjeta, "De dónde salen los puntos" en barras y "De los {n} acreditados…" con el saldo neto; Programa con niveles y misiones arriba y recompensas abajo, más la tasa de efectividad. Todo entra en la pantalla | Deni, 12/11 |
-| S5-52 | Variación del mes en curso | Contra los **mismos días** del mes anterior (no contra el mes entero) | Propuesta de Claude, 12/11: **a confirmar por Deni** |
+| S5-52 | Variación del mes en curso | Contra los **mismos días** del mes anterior (no contra el mes entero) | Deni, 12/11 (confirmó la propuesta) |
 | S5-53 | Conversión de clientes nuevos | De los dados de alta en el mes, los que llegaron al **mínimo de frecuente** (por defecto 3) en ese mismo mes. Se ve para los 6 meses de `last6Months` | Deni, 12/11 |
 | S5-54 | Paleta de las estadísticas | La de la marca (marrón, marrón oscuro, rojizo, turquesa, mostaza, coral, durazno y topo). **Reemplaza la paleta pastel de S5-46**; la letra no cambia | Deni, 12/11 |
 | S5-55 | Tarjetas de Clientes | Arriba "Clientes activos", "Clientes nuevos" y "Frecuentes"; debajo del número, "Base vigente", "Adquisición" y "Fidelidad" | Deni, 12/11 |
 | S5-56 | Pantallas del Administrador | Todas con el **recuadro, el título, la letra y la tabla de Auditoría**, y el recuadro **hasta abajo de la pantalla** con el mismo espacio arriba y abajo | Deni, 12/11 |
-| S5-57 | Paginado | Recompensas, Canjes, Misiones, Consumos y Auditoría muestran **las filas que entran en la pantalla**, con "Siguiente" siempre a la vista (sin bajar) | Deni, 12/11 |
+| S5-57 | Paginado | Recompensas, Canjes, Misiones, Consumos y Auditoría muestran **las filas que entran en la pantalla**, con "Siguiente" siempre a la vista (sin bajar), Reemplazada por S5-60. | Deni, 12/11 |
 | S5-58 | Notas del prototipo | Salen de abajo de cada pantalla y van al **menú lateral**, plegadas (solo prototipo) | Deni, 12/11 |
+| S5-59 | Propuestas fijas del local (D-2) | El Inicio del Cliente muestra en un carrusel las dos propuestas fijas del local (pizza libre de los viernes y merienda buffet de los domingos), con su detalle en /mi-cuenta/promos/:slug. Son contenido fijo del frontend (lib/promotions.ts), no promociones del sistema: no tienen endpoint ni se configuran. No contradice S5-36 | Deni, 21/11 |
+| S5-60 | Paginado (D-3) | Reemplaza a S5-57: los listados del Administrador muestran 6 filas por página, con "Mostrando a–b de N", Anterior y Siguiente. La pantalla manda limit=6. Se quita useRowsThatFit | Deni, 21/11 |
+| S5-61 | Vista del Cliente V2 (US-60, US-61) | Cuatro secciones (Inicio, Mis canjes, Recompensas, Mi perfil), barra abajo en celular y arriba desde tablet; Mi perfil dividido en Mis datos, Mi nivel, Notificaciones (informativa, sin endpoint) y Ayuda; botón "Consultas y reservas" a WhatsApp con el nombre del cliente; historial con pestañas Consumos y Canjes; detalle de recompensa con "Canjear recompensa". Usa los endpoints existentes | Deni, 21/11 |
+| S5-62 | Experiencia general (TEC-07) | Aviso "Tenés cambios sin guardar" al cerrar un formulario modificado; eliminar con deshacer (envío diferido de 5 s) en Recompensas y Clientes; menú de tres puntos; requisitos de contraseña visibles; fecha de nacimiento en tres campos; validación mientras se escribe; Escape en todos los modales; pantalla de carga al iniciar sesión y de despedida al cerrarla; diseño responsivo de toda la app | Deni, 21/11 |
+| S5-63 | Datos de demo (TEC-08) | npm run seed:demo carga clientes, consumos y movimientos con fechas pasadas, aplicando las reglas de puntos, en una sola transacción. Solo para la presentación: no corre en producción | Deni, 21/11 |
 
 ### 8.4 Implementación sugerida
 
@@ -1596,13 +1611,15 @@ flujo. Lo que el prototipo hace y **no** es parte del diseño ni de este contrat
 | — | CI: integración continua (S5-30) | — | — | `.github/workflows/ci.yml` |
 | — | ARRASTRE-S4 | — | Ver `CIERRE_SPRINT_4.md` §4 | — |
 | — | Ajustes de pantallas del Administrador (S5-56, S5-57) | — | Ninguno (`limit` ya existe) | Ver `AJUSTES_PANTALLAS_SPRINTS_ANTERIORES.md` |
+| US-60 | Consultar información del programa y contactar al restaurante | RF-066 | Ninguno (/customers/me para el nombre y el correo) | Mi perfil → Ayuda y Notificaciones; botón "Consultas y reservas"; carrusel del Inicio |
+| US-61 | Navegar la aplicación del Cliente | RF-017 (RNF-3) | Los existentes | Inicio, Mis canjes, Recompensas, Mi perfil, Historial |
 
 ---
 
 ## 10. Pendientes
 
-**Nada de esta lista bloquea el código.** Son cambios en los documentos del producto, fuera del repo, salvo
-PD-28, que solo cambia cómo se calcula `previousMonth` en el mes en curso.
+**Nada de esta lista bloquea el código.** Son cambios en los documentos del producto, fuera del repo. PD-28
+(S5-52) ya está decidida.
 
 | # | Pendiente | Dónde |
 |---|---|---|
@@ -1615,4 +1632,5 @@ PD-28, que solo cambia cómo se calcula `previousMonth` en el mes en curso.
 | PD-25 | RF-012 pide configurar el logo: queda fijo (S5-35). Ajustar el RF o dejarlo anotado como fuera de alcance | Plan de Proyecto, Seguimiento |
 | PD-26 | RF-013 / US-15: las promociones no se guardan; se escriben y se envían (ahora o programadas, a todos o a un nivel) (S5-36, S5-39) | Plan de Proyecto, Seguimiento, Definición del Producto |
 | PD-27 | Reenvío manual de correos fallidos (S5-38) y estadísticas por mes con subidas de nivel (S5-42, S5-47), conversión de los nuevos y variación contra el mes anterior (S5-51, S5-53) | Seguimiento (Story Map, US-47 a US-55) |
-| PD-28 | **Confirmar S5-52**: ¿el mes en curso se compara contra los mismos días del mes anterior (propuesta) o contra el mes anterior completo? | Este contrato (§3.9.3) y `HISTORIAS_SPRINT_5.md` (CA-53.1) |
+| PD-28 | ✅ **Decidida** (Deni, 12/11): el mes en curso se compara contra los **mismos días** del mes anterior (S5-52) | Este contrato (§3.9.3) y `HISTORIAS_SPRINT_5.md` (CA-53.1) |
+| PD-29 | Qué cambiar en la documentación" (RF-066, US-60, US-61, TEC-07 a TEC-11, Resultado del Sprint 5).  | Aplicar en el Plan, el Seguimiento, la Definición del Producto y el Estudio Inicial los cambios del documento "Sprint 5"  |

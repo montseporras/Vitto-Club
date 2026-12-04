@@ -16,6 +16,7 @@ const baseRecord = (overrides: Partial<PointsMovementRecord> = {}): PointsMoveme
     status: 'ACTIVE',
   },
   redemption: null,
+  mission: null,
   performedByAccountId: 4,
   performedByName: 'Ana Gómez',
   ...overrides,
@@ -67,9 +68,29 @@ describe('describeMovement() — CA-26.2', () => {
       points: -150,
       consumptionId: null,
       lot: null,
-      redemption: { rewardName: 'Café + medialuna' },
+      redemption: { rewardName: 'Café + medialuna', code: 'K7MP2X' },
     });
     expect(describeMovement(record)).toBe('Canje: Café + medialuna');
+    expect(toMovementView(record).redemptionCode).toBe('K7MP2X');
+  });
+
+  it('MISSION_REWARD → Recompensa de misión: {misión} (S5 §2.7)', () => {
+    const record = baseRecord({
+      type: 'MISSION_REWARD',
+      points: 50,
+      consumptionId: null,
+      mission: { name: 'Vení 3 veces' },
+    });
+    expect(describeMovement(record)).toBe('Recompensa de misión: Vení 3 veces');
+  });
+
+  it('MISSION_REWARD sin misión es un dato roto → error', () => {
+    expect(() => describeMovement(baseRecord({ type: 'MISSION_REWARD', consumptionId: null }))).toThrow();
+  });
+
+  it('BIRTHDAY_BONUS → Regalo de cumpleaños (S5 §2.7)', () => {
+    const record = baseRecord({ type: 'BIRTHDAY_BONUS', points: 100, consumptionId: null });
+    expect(describeMovement(record)).toBe('Regalo de cumpleaños');
   });
 
   it('REDEMPTION sin canje es un dato roto → error', () => {

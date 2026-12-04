@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PointsLot } from '../domain/points-lot.js';
-import { calculateLevel, Level, LevelSummary } from '../domain/level.js';
+import { calculateLevel, Level, LevelWithBenefits, withBenefits } from '../domain/level.js';
 import { toArgentinaDateString } from '../../shared/time/argentina-date.js';
 import { InsufficientBalanceError } from '../domain/errors/insufficient-balance.error.js';
 import {
   ExpirationCustomer,
+  ExpiringLot,
   InsertedMovement,
   PointsRepository,
 } from '../domain/port/points.repository.js';
@@ -38,6 +39,17 @@ export type AcreditarInput = {
   points: number;
   consumptionId: number;
   performedBy: PerformedBy;
+};
+
+// BASE-5 (contrato S5 §2.7 y §8.4, CA-B5.5). Lo usan US-31 y US-32 (MISSION_REWARD, al reclamar) y
+// US-48 (BIRTHDAY_BONUS). Siempre lo hace el Sistema: el Cliente que reclama una misión nunca es actor.
+export type AcreditarBonificacionInput = {
+  customerId: number;
+  type: 'MISSION_REWARD' | 'BIRTHDAY_BONUS';
+  // Puntos de regalo, enteros y positivos
+  points: number;
+  // Obligatorio en MISSION_REWARD y solo ahí (CHECK points_movements_mission_check)
+  customerMissionId?: number;
 };
 
 export type RevertirInput = {
@@ -107,7 +119,7 @@ export type PointsSummary = {
   balance: number;
   negativeBalance: boolean;
   lifetimePoints: number;
-  level: LevelSummary;
+  level: LevelWithBenefits;
   nextExpirations: { points: number; expiresAt: string }[];
 };
 
@@ -161,16 +173,20 @@ export class PointsService {
         lifetimePoints: newLifetimePoints,
       });
 
-      await this.pointsRepository.insertMovement({
-        customerId: input.customerId,
-        type: 'CONSUMPTION_CREDIT',
-        points: input.points,
-        balanceAfter: newBalance,
-        consumptionId: input.consumptionId,
-        lotId,
-        performedByAccountId: input.performedBy.accountId,
-        performedByName: input.performedBy.name,
-      });
+      // D-07 (opción a, decisión tomada a pedido de Montse): un consumo que da 0 puntos se registra
+      // igual, pero no deja movimiento. El contrato S3 §3.12 pide `points <> 0` en los movimientos.
+      if (input.points !== 0) {
+        await this.pointsRepository.insertMovement({
+          customerId: input.customerId,
+          type: 'CONSUMPTION_CREDIT',
+          points: input.points,
+          balanceAfter: newBalance,
+          consumptionId: input.consumptionId,
+          lotId,
+          performedByAccountId: input.performedBy.accountId,
+          performedByName: input.performedBy.name,
+        });
+      }
 
       const levelBefore = calculateLevel(row.lifetimePoints, config.silverMinPoints, config.goldMinPoints).current;
       const levelAfter = calculateLevel(newLifetimePoints, config.silverMinPoints, config.goldMinPoints).current;
@@ -184,6 +200,99 @@ export class PointsService {
         levelAfter,
       };
     });
+  }
+
+  // CA-B5.5: acredita puntos de regalo (MISSION_REWARD o BIRTHDAY_BONUS). Igual que acreditar():
+  // cancela primero la deuda y lo que sobra crea un lote con la vigencia vigente. A diferencia de un
+  // consumo, NO suma a lifetimePoints: el nivel sale solo de los consumos (S5-9, §2.7). El lote no
+  // pertenece a ningún consumo. El movimiento queda a nombre del Sistema.
+  async acreditarBonificacion(input: AcreditarBonificacionInput): Promise<BalanceMutationResult> {
+    // Sin período no hay nada que controlar: siempre acredita
+    return (await this.grantBonus(input)) as BalanceMutationResult;
+  }
+
+  // US-48 (CA-48.5, contrato S5 §3.8.2): igual que acreditarBonificacion, pero solo si en ese período el cliente todavía
+  // no tiene un movimiento de ese tipo (el regalo de cumpleaños es una vez por año). La revisión y el regalo van en la
+  // misma transacción y bajo el bloqueo del saldo del cliente: dos corridas a la vez no regalan dos veces. Devuelve
+  // null, sin acreditar nada, si ya se había regalado en ese período.
+  async acreditarBonificacionUnaVez(
+    input: AcreditarBonificacionInput,
+    period: { from: Date; to: Date },
+  ): Promise<BalanceMutationResult | null> {
+    return await this.grantBonus(input, period);
+  }
+
+  private async grantBonus(
+    input: AcreditarBonificacionInput,
+    period?: { from: Date; to: Date },
+  ): Promise<BalanceMutationResult | null> {
+    if (!Number.isInteger(input.points) || input.points <= 0) {
+      throw new Error(`Gift points must be a positive integer (got ${input.points})`);
+    }
+    if ((input.type === 'MISSION_REWARD') !== (input.customerMissionId !== undefined)) {
+      throw new Error('customerMissionId is required for MISSION_REWARD and only for it');
+    }
+
+    return await this.transactionRunner.run(async () => {
+      const config = await this.requireActiveConfiguration();
+      const row = await this.pointsRepository.lockOrCreateBalance(input.customerId);
+      if (
+        period &&
+        (await this.pointsRepository.existsMovementBetween(input.customerId, input.type, period.from, period.to))
+      ) {
+        return null;
+      }
+
+      const { newDebt, remainingToCredit } = this.cancelDebtFirst(row.debt, input.points);
+
+      let lotId: number | null = null;
+      if (remainingToCredit > 0) {
+        const accreditedAt = new Date();
+        const lot = PointsLot.create({
+          customerId: input.customerId,
+          consumptionId: null,
+          initialPoints: remainingToCredit,
+          accreditedAt,
+          expiresAt: addMonthsUTC(accreditedAt, config.pointsExpirationMonths),
+        });
+        const created = await this.pointsRepository.createLot(lot);
+        lotId = created.getId();
+      }
+
+      const newBalance = row.balance + input.points;
+      await this.pointsRepository.updateBalance(input.customerId, {
+        balance: newBalance,
+        debt: newDebt,
+        lifetimePoints: row.lifetimePoints,
+      });
+
+      await this.pointsRepository.insertMovement({
+        customerId: input.customerId,
+        type: input.type,
+        points: input.points,
+        balanceAfter: newBalance,
+        consumptionId: null,
+        lotId,
+        customerMissionId: input.customerMissionId ?? null,
+        performedByAccountId: null,
+        performedByName: SYSTEM_PERFORMER_NAME,
+      });
+
+      return {
+        balanceBefore: row.balance,
+        balanceAfter: newBalance,
+        lifetimePointsBefore: row.lifetimePoints,
+        lifetimePointsAfter: row.lifetimePoints,
+      };
+    });
+  }
+
+  // US-47 (contrato S5 §3.8.1): los lotes ACTIVE con saldo, de clientes activos, que vencen entre ahora y dentro de
+  // `days` días (7 × 24 horas: S5-17), del que vence antes al que vence después. Lo usa el aviso de vencimiento de
+  // puntos: `notifications` depende de `points` para esto, nunca al revés.
+  async lotesPorVencer(now: Date, days = 7): Promise<ExpiringLot[]> {
+    const until = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    return await this.pointsRepository.findLotsExpiringBetween(now, until);
   }
 
   // CA-BASE.4: revierte todos los puntos de un consumo anulado (VOID_REVERSAL). Del lote
@@ -213,16 +322,19 @@ export class PointsService {
         lifetimePoints: newLifetimePoints,
       });
 
-      await this.pointsRepository.insertMovement({
-        customerId: input.customerId,
-        type: 'VOID_REVERSAL',
-        points: -input.totalPoints,
-        balanceAfter: newBalance,
-        consumptionId: input.consumptionId,
-        lotId: lot ? lot.getId() : null,
-        performedByAccountId: input.performedBy.accountId,
-        performedByName: input.performedBy.name,
-      });
+      // D-07 (opción a): anular un consumo de 0 puntos tampoco deja movimiento (no hay nada que revertir)
+      if (input.totalPoints !== 0) {
+        await this.pointsRepository.insertMovement({
+          customerId: input.customerId,
+          type: 'VOID_REVERSAL',
+          points: -input.totalPoints,
+          balanceAfter: newBalance,
+          consumptionId: input.consumptionId,
+          lotId: lot ? lot.getId() : null,
+          performedByAccountId: input.performedBy.accountId,
+          performedByName: input.performedBy.name,
+        });
+      }
 
       return {
         balanceBefore: row.balance,
@@ -494,7 +606,10 @@ export class PointsService {
 
     const balance = row?.balance ?? 0;
     const lifetimePoints = row?.lifetimePoints ?? 0;
-    const level = calculateLevel(lifetimePoints, config.silverMinPoints, config.goldMinPoints);
+    const level = withBenefits(
+      calculateLevel(lifetimePoints, config.silverMinPoints, config.goldMinPoints),
+      config,
+    );
 
     const lots = await this.pointsRepository.findActiveLotsByCustomerId(customerId);
     const nextExpirations = lots

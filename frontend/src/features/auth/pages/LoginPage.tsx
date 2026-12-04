@@ -12,6 +12,7 @@ import { cn } from '@/shared/lib/utils'
 import { authShellStyles } from '@/styles/ui'
 import { useLogin } from '../api/auth.queries'
 import { AuthTabs } from '../components/AuthTabs'
+import { LoginLoading } from '../components/LoginLoading'
 import {
   loginSchema,
   type LoginFormInput,
@@ -22,11 +23,14 @@ import { AUTH_ERROR_CODES } from '../types/auth'
 
 const INITIAL_VALUES: LoginFormInput = { email: '', password: '' }
 
+// Tiempo mínimo de la pantalla de carga (ms), aunque el servidor responda antes
+const LOGIN_MIN_MS = 1200
+
 /** RF-059: un solo ingreso, con mail y contraseña, para clientes, cajeros y administradores. */
 export function LoginPage() {
   const session = useSession()
   const location = useLocation()
-  const login = useLogin()
+  const login = useLogin(LOGIN_MIN_MS)
   const {
     register,
     handleSubmit,
@@ -36,7 +40,7 @@ export function LoginPage() {
   } = useForm<LoginFormInput, unknown, LoginFormOutput>({
     resolver: zodResolver(loginSchema),
     defaultValues: INITIAL_VALUES,
-    mode: 'onTouched',
+    mode: 'onChange',
   })
 
   // Al recargar con la sesión abierta, no muestra el formulario mientras la recupera
@@ -71,21 +75,21 @@ export function LoginPage() {
 
   return (
     <AuthShell title="Ingresar">
+      {login.isPending && <LoginLoading />}
       {/* Como en el prototipo, el aviso va arriba de las pestañas */}
       {error && (
         <Alert variant="error" className={cn(authShellStyles.narrow, 'mb-5')}>
           {error.code === AUTH_ERROR_CODES.INVALID_CREDENTIALS ? (
-            'Los datos de acceso son incorrectos.'
+            'No pudiste iniciar sesión: el mail o la contraseña no coinciden.'
           ) : error.status === 400 ? (
             <>
-              Revisá los datos ingresados.
+              Revisá los datos que ingresaste.
               <AlertMessages messages={error.messages} />
             </>
+          ) : error.status === undefined ? (
+            error.message
           ) : (
-            <>
-              No se pudo iniciar sesión.
-              <AlertMessages messages={error.messages} />
-            </>
+            'Ocurrió un error al iniciar sesión. Probá de nuevo en unos minutos.'
           )}
         </Alert>
       )}
@@ -105,6 +109,7 @@ export function LoginPage() {
           >
             <Input
               type="email"
+              inputMode="email"
               autoFocus
               autoComplete="username"
               placeholder="nombre@mail.com"
@@ -128,6 +133,7 @@ export function LoginPage() {
           </FormField>
 
           <Button
+            loading={login.isPending}
             type="submit"
             size="lg"
             className="mt-1 w-full"

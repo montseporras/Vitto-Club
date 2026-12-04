@@ -21,6 +21,9 @@ class FakePointsRepository implements PointsRepository {
     pointsExpirationMonths: 12,
     silverMinPoints: 300,
     goldMinPoints: 800,
+    bronzeBenefit: null,
+    silverBenefit: null,
+    goldBenefit: null,
   };
 
   // Helper de test: carga un saldo inicial conocido (simula que ya hubo movimientos antes).
@@ -94,8 +97,16 @@ class FakePointsRepository implements PointsRepository {
     this.lots.set(lot.getId() as number, lot);
   }
 
+  // Cuándo se creó cada movimiento (para existsMovementBetween). Los de los tests se cargan con seedMovementAt
+  readonly movementDates: { customerId: number; type: string; createdAt: Date }[] = [];
+
+  seedMovementAt(customerId: number, type: string, createdAt: Date): void {
+    this.movementDates.push({ customerId, type, createdAt });
+  }
+
   async insertMovement(data: InsertMovementData): Promise<InsertedMovement> {
     this.movements.push(data);
+    this.movementDates.push({ customerId: data.customerId, type: data.type, createdAt: new Date() });
     return { id: this.movements.length, createdAt: new Date('2026-10-16T18:12:00.000Z') };
   }
 
@@ -134,6 +145,37 @@ class FakePointsRepository implements PointsRepository {
       documentType: 'DNI',
       documentNumber: '38456123',
     };
+  }
+
+  // US-47: lotes ACTIVE con saldo, de clientes activos, que vencen en (from, to]
+  async findLotsExpiringBetween(from: Date, to: Date) {
+    return [...this.lots.entries()]
+      .filter(
+        ([, lot]) =>
+          lot.isActive() &&
+          lot.getRemainingPoints() > 0 &&
+          lot.getExpiresAt().getTime() > from.getTime() &&
+          lot.getExpiresAt().getTime() <= to.getTime() &&
+          !this.inactiveCustomers.has(lot.getCustomerId()),
+      )
+      .sort(([idA, a], [idB, b]) => a.getExpiresAt().getTime() - b.getExpiresAt().getTime() || idA - idB)
+      .map(([lotId, lot]) => ({
+        lotId,
+        customerId: lot.getCustomerId(),
+        remainingPoints: lot.getRemainingPoints(),
+        expiresAt: lot.getExpiresAt(),
+      }));
+  }
+
+  // US-48: ¿hay un movimiento de ese tipo creado en [from, to)?
+  async existsMovementBetween(customerId: number, type: string, from: Date, to: Date) {
+    return this.movementDates.some(
+      (movement) =>
+        movement.customerId === customerId &&
+        movement.type === type &&
+        movement.createdAt.getTime() >= from.getTime() &&
+        movement.createdAt.getTime() < to.getTime(),
+    );
   }
 }
 
@@ -237,9 +279,237 @@ describe('PointsService', () => {
       expect(lot).not.toBeNull();
       expect(lot?.getConsumptionId()).toBe(141);
     });
+
+    it('D-07: un consumo de 0 puntos no deja movimiento ni lote, y el saldo queda igual', async () => {
+      repository.seedBalance({ customerId: 101, balance: 120, debt: 0, lifetimePoints: 120 });
+
+      const result = await service.acreditar({ customerId: 101, points: 0, consumptionId: 142, performedBy });
+
+      expect(result).toMatchObject({ balanceBefore: 120, balanceAfter: 120, levelBefore: 'BRONZE', levelAfter: 'BRONZE' });
+      expect(repository.movements).toEqual([]);
+      expect(await repository.findActiveLotsByCustomerId(101)).toHaveLength(0);
+      expect(await repository.findBalance(101)).toMatchObject({ balance: 120, debt: 0, lifetimePoints: 120 });
+    });
+  });
+
+  describe('acreditarBonificacion (CA-B5.5, contrato S5 §2.7)', () => {
+    it('MISSION_REWARD sin deuda: crea un lote con la vigencia vigente, deja el movimiento a nombre del Sistema y NO toca los acumulados', async () => {
+      repository.seedBalance({ customerId: 101, balance: 40, debt: 0, lifetimePoints: 250 });
+      const before = new Date();
+
+      const result = await service.acreditarBonificacion({
+        customerId: 101,
+        type: 'MISSION_REWARD',
+        points: 100,
+        customerMissionId: 9,
+      });
+
+      expect(result).toEqual({
+        balanceBefore: 40,
+        balanceAfter: 140,
+        lifetimePointsBefore: 250,
+        lifetimePointsAfter: 250,
+      });
+      // lifetimePoints igual: el nivel no cambia (S5-9)
+      expect(await repository.findBalance(101)).toMatchObject({ balance: 140, debt: 0, lifetimePoints: 250 });
+      const lots = await repository.findActiveLotsByCustomerId(101);
+      expect(lots).toHaveLength(1);
+      expect(lots[0].getInitialPoints()).toBe(100);
+      expect(lots[0].getConsumptionId()).toBeNull();
+      const expectedExpiresAt = new Date(lots[0].getAccreditedAt().getTime());
+      expectedExpiresAt.setUTCMonth(expectedExpiresAt.getUTCMonth() + 12);
+      expect(lots[0].getAccreditedAt().getTime()).toBeGreaterThanOrEqual(before.getTime());
+      expect(lots[0].getExpiresAt()).toEqual(expectedExpiresAt);
+      expect(repository.movements).toEqual([
+        {
+          customerId: 101,
+          type: 'MISSION_REWARD',
+          points: 100,
+          balanceAfter: 140,
+          consumptionId: null,
+          lotId: lots[0].getId(),
+          customerMissionId: 9,
+          performedByAccountId: null,
+          performedByName: 'Sistema',
+        },
+      ]);
+    });
+
+    it('BIRTHDAY_BONUS con deuda menor que el regalo: cancela primero la deuda y el lote es por el resto', async () => {
+      repository.seedBalance({ customerId: 101, balance: -30, debt: 30, lifetimePoints: 500 });
+
+      const result = await service.acreditarBonificacion({ customerId: 101, type: 'BIRTHDAY_BONUS', points: 100 });
+
+      expect(result.balanceAfter).toBe(70); // -30 + 100
+      expect(await repository.findBalance(101)).toMatchObject({ balance: 70, debt: 0, lifetimePoints: 500 });
+      const lots = await repository.findActiveLotsByCustomerId(101);
+      expect(lots[0].getInitialPoints()).toBe(70); // 100 - 30 de deuda
+      expect(repository.movements[0]).toMatchObject({
+        type: 'BIRTHDAY_BONUS',
+        points: 100,
+        balanceAfter: 70,
+        customerMissionId: null,
+        performedByAccountId: null,
+        performedByName: 'Sistema',
+      });
+    });
+
+    it('con deuda mayor que el regalo: no crea lote, solo reduce la deuda, y el movimiento queda sin lote', async () => {
+      repository.seedBalance({ customerId: 101, balance: -300, debt: 300, lifetimePoints: 900 });
+
+      const result = await service.acreditarBonificacion({ customerId: 101, type: 'BIRTHDAY_BONUS', points: 100 });
+
+      expect(result.balanceAfter).toBe(-200);
+      expect(await repository.findBalance(101)).toMatchObject({ balance: -200, debt: 200, lifetimePoints: 900 });
+      expect(await repository.findActiveLotsByCustomerId(101)).toHaveLength(0);
+      expect(repository.movements[0].lotId).toBeNull();
+    });
+
+    it.each([
+      ['0 puntos', { type: 'BIRTHDAY_BONUS' as const, points: 0 }],
+      ['puntos negativos', { type: 'BIRTHDAY_BONUS' as const, points: -5 }],
+      ['puntos con decimales', { type: 'BIRTHDAY_BONUS' as const, points: 10.5 }],
+      ['MISSION_REWARD sin la asignación', { type: 'MISSION_REWARD' as const, points: 100 }],
+      ['BIRTHDAY_BONUS con una asignación', { type: 'BIRTHDAY_BONUS' as const, points: 100, customerMissionId: 9 }],
+    ])('rechaza %s y no escribe nada', async (_name, input) => {
+      await expect(service.acreditarBonificacion({ customerId: 101, ...input })).rejects.toThrow();
+
+      expect(repository.movements).toEqual([]);
+      expect(await repository.findBalance(101)).toBeNull();
+      expect(await repository.findActiveLotsByCustomerId(101)).toHaveLength(0);
+    });
+  });
+
+  describe('acreditarBonificacionUnaVez (US-48, CA-48.5)', () => {
+    const year2026 = { from: new Date('2026-01-01T03:00:00.000Z'), to: new Date('2027-01-01T03:00:00.000Z') };
+    const birthday = { customerId: 101, type: 'BIRTHDAY_BONUS' as const, points: 100 };
+
+    it('la primera vez del período acredita igual que acreditarBonificacion', async () => {
+      repository.seedBalance({ customerId: 101, balance: 40, debt: 0, lifetimePoints: 250 });
+
+      const result = await service.acreditarBonificacionUnaVez(birthday, year2026);
+
+      expect(result).toEqual({ balanceBefore: 40, balanceAfter: 140, lifetimePointsBefore: 250, lifetimePointsAfter: 250 });
+      expect(repository.movements).toHaveLength(1);
+      expect(repository.movements[0]).toMatchObject({ type: 'BIRTHDAY_BONUS', points: 100, performedByName: 'Sistema' });
+    });
+
+    it('si en ese período ya hay un movimiento del mismo tipo: devuelve null y no cambia nada', async () => {
+      repository.seedBalance({ customerId: 101, balance: 140, debt: 0, lifetimePoints: 250 });
+      repository.seedMovementAt(101, 'BIRTHDAY_BONUS', new Date('2026-03-10T12:00:00.000Z'));
+
+      const result = await service.acreditarBonificacionUnaVez(birthday, year2026);
+
+      expect(result).toBeNull();
+      expect(repository.movements).toEqual([]);
+      expect(await repository.findBalance(101)).toMatchObject({ balance: 140, debt: 0, lifetimePoints: 250 });
+      expect(await repository.findActiveLotsByCustomerId(101)).toHaveLength(0);
+    });
+
+    it('el regalo de otro año no cuenta: se acredita', async () => {
+      repository.seedMovementAt(101, 'BIRTHDAY_BONUS', new Date('2025-11-13T12:00:00.000Z'));
+
+      expect(await service.acreditarBonificacionUnaVez(birthday, year2026)).not.toBeNull();
+    });
+
+    it('los bordes del período: el límite inferior cuenta, el superior no', async () => {
+      repository.seedMovementAt(101, 'BIRTHDAY_BONUS', year2026.to);
+      expect(await service.acreditarBonificacionUnaVez(birthday, year2026)).not.toBeNull();
+
+      const other = { ...birthday, customerId: 102 };
+      repository.seedMovementAt(102, 'BIRTHDAY_BONUS', year2026.from);
+      expect(await service.acreditarBonificacionUnaVez(other, year2026)).toBeNull();
+    });
+
+    it('un movimiento de otro tipo o de otro cliente no lo impide', async () => {
+      repository.seedMovementAt(101, 'MISSION_REWARD', new Date('2026-03-10T12:00:00.000Z'));
+      repository.seedMovementAt(102, 'BIRTHDAY_BONUS', new Date('2026-03-10T12:00:00.000Z'));
+
+      expect(await service.acreditarBonificacionUnaVez(birthday, year2026)).not.toBeNull();
+    });
+
+    it('dos llamadas seguidas: la segunda no regala', async () => {
+      expect(await service.acreditarBonificacionUnaVez(birthday, year2026)).not.toBeNull();
+      expect(await service.acreditarBonificacionUnaVez(birthday, year2026)).toBeNull();
+
+      expect(repository.movements).toHaveLength(1);
+      expect((await repository.findBalance(101))?.balance).toBe(100);
+    });
+
+    it('valida igual que acreditarBonificacion: puntos enteros y positivos', async () => {
+      await expect(service.acreditarBonificacionUnaVez({ ...birthday, points: 0 }, year2026)).rejects.toThrow();
+      expect(repository.movements).toEqual([]);
+    });
+  });
+
+  describe('lotesPorVencer (US-47, contrato S5 §3.8.1)', () => {
+    const now = new Date('2026-11-13T12:00:00.000Z');
+    const day = 24 * 60 * 60 * 1000;
+    const lot = (id: number, customerId: number, remaining: number, expiresAt: Date) =>
+      repository.seedLot({
+        id,
+        customerId,
+        consumptionId: null,
+        initialPoints: remaining,
+        remainingPoints: remaining,
+        accreditedAt: new Date('2025-11-13T12:00:00.000Z'),
+        expiresAt,
+      });
+
+    it('devuelve los lotes que vencen entre ahora y dentro de 7 días, del que vence antes al que vence después', async () => {
+      lot(1, 101, 150, new Date(now.getTime() + 6 * day));
+      lot(2, 101, 80, new Date(now.getTime() + 2 * day));
+      lot(3, 102, 30, new Date(now.getTime() + 4 * day));
+
+      const result = await service.lotesPorVencer(now);
+
+      expect(result.map((item) => item.lotId)).toEqual([2, 3, 1]);
+      expect(result[0]).toEqual({ lotId: 2, customerId: 101, remainingPoints: 80, expiresAt: new Date(now.getTime() + 2 * day) });
+    });
+
+    it('los bordes: lo que vence justo ahora no entra; lo que vence justo a los 7 días sí; un milisegundo más, no', async () => {
+      lot(1, 101, 10, now);
+      lot(2, 101, 10, new Date(now.getTime() + 7 * day));
+      lot(3, 101, 10, new Date(now.getTime() + 7 * day + 1));
+
+      expect((await service.lotesPorVencer(now)).map((item) => item.lotId)).toEqual([2]);
+    });
+
+    it('no trae los que vencen más adelante, ni los ya vencidos, ni los sin saldo', async () => {
+      lot(1, 101, 10, new Date(now.getTime() + 30 * day));
+      lot(2, 101, 10, new Date(now.getTime() - day));
+      lot(3, 101, 0, new Date(now.getTime() + 2 * day));
+
+      expect(await service.lotesPorVencer(now)).toEqual([]);
+    });
+
+    it('no trae los de clientes dados de baja', async () => {
+      lot(1, 101, 10, new Date(now.getTime() + 2 * day));
+      lot(2, 102, 10, new Date(now.getTime() + 2 * day));
+      repository.inactiveCustomers.add(102);
+
+      expect((await service.lotesPorVencer(now)).map((item) => item.customerId)).toEqual([101]);
+    });
+
+    it('la cantidad de días se puede cambiar', async () => {
+      lot(1, 101, 10, new Date(now.getTime() + 10 * day));
+
+      expect(await service.lotesPorVencer(now, 7)).toEqual([]);
+      expect(await service.lotesPorVencer(now, 14)).toHaveLength(1);
+    });
   });
 
   describe('revertir (CA-BASE.4)', () => {
+    it('D-07: anular un consumo de 0 puntos no deja movimiento y el saldo queda igual', async () => {
+      repository.seedBalance({ customerId: 101, balance: 120, debt: 0, lifetimePoints: 120 });
+
+      const result = await service.revertir({ customerId: 101, consumptionId: 142, totalPoints: 0, performedBy });
+
+      expect(result).toEqual({ balanceBefore: 120, balanceAfter: 120, lifetimePointsBefore: 120, lifetimePointsAfter: 120 });
+      expect(repository.movements).toEqual([]);
+      expect(await repository.findBalance(101)).toMatchObject({ balance: 120, debt: 0, lifetimePoints: 120 });
+    });
+
     it('revertir con el lote entero: no genera deuda', async () => {
       repository.seedBalance({ customerId: 101, balance: 500, debt: 0, lifetimePoints: 500 });
       repository.seedLot({
@@ -453,9 +723,50 @@ describe('PointsService', () => {
           nextMinPoints: 300,
           pointsToNext: 300,
           progressPercent: 0,
+          benefit: null,
+          nextBenefit: null,
         },
         nextExpirations: [],
       });
+    });
+
+    it('NIV-BEN: level trae el beneficio del nivel actual y el del siguiente (CA-NB.3)', async () => {
+      repository.activeConfig = {
+        pointsExpirationMonths: 12,
+        silverMinPoints: 300,
+        goldMinPoints: 800,
+        bronzeBenefit: 'Café de bienvenida',
+        silverBenefit: 'Postre gratis',
+        goldBenefit: 'Mesa reservada',
+      };
+      repository.seedBalance({ customerId: 101, balance: 450, debt: 0, lifetimePoints: 450 });
+      repository.seedBalance({ customerId: 102, balance: 900, debt: 0, lifetimePoints: 900 });
+      repository.seedBalance({ customerId: 103, balance: 10, debt: 0, lifetimePoints: 10 });
+
+      const silver = await service.resumen(101);
+      const gold = await service.resumen(102);
+      const bronze = await service.resumen(103);
+
+      expect(silver.level).toMatchObject({ current: 'SILVER', benefit: 'Postre gratis', nextBenefit: 'Mesa reservada' });
+      expect(gold.level).toMatchObject({ current: 'GOLD', benefit: 'Mesa reservada', nextBenefit: null });
+      expect(bronze.level).toMatchObject({ current: 'BRONZE', benefit: 'Café de bienvenida', nextBenefit: 'Postre gratis' });
+    });
+
+    it('CA-NB.4: con beneficios cargados, el saldo y el progreso son los mismos', async () => {
+      repository.seedBalance({ customerId: 101, balance: 450, debt: 0, lifetimePoints: 450 });
+      const without = await service.resumen(101);
+
+      repository.activeConfig = {
+        pointsExpirationMonths: 12,
+        silverMinPoints: 300,
+        goldMinPoints: 800,
+        bronzeBenefit: 'Café',
+        silverBenefit: 'Postre gratis',
+        goldBenefit: 'Mesa reservada',
+      };
+      const withTexts = await service.resumen(101);
+
+      expect({ ...withTexts, level: { ...withTexts.level, benefit: null, nextBenefit: null } }).toEqual(without);
     });
 
     it('saldo negativo: negativeBalance true', async () => {
@@ -596,7 +907,7 @@ describe('PointsService', () => {
     });
 
     it('CA-25.5: manda la fecha del lote (snapshot), aunque la vigencia vigente haya cambiado', async () => {
-      repository.activeConfig = { pointsExpirationMonths: 24, silverMinPoints: 300, goldMinPoints: 800 };
+      repository.activeConfig = { pointsExpirationMonths: 24, silverMinPoints: 300, goldMinPoints: 800, bronzeBenefit: null, silverBenefit: null, goldBenefit: null };
       repository.seedBalance({ customerId: 101, balance: 500, debt: 0, lifetimePoints: 500 });
       repository.seedLot({ id: 1, customerId: 101, consumptionId: 141, initialPoints: 500, remainingPoints: 500, accreditedAt, expiresAt: expired });
 

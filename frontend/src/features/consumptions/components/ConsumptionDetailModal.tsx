@@ -12,6 +12,8 @@ import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { DataList } from '@/shared/components/ui/DataList';
 import { Modal } from '@/shared/components/ui/Modal';
+import { modalStyles } from '@/styles/ui';
+import { useModalEscape } from '@/shared/hooks/useModalEscape';
 import { isoToDisplayDateTime } from '@/shared/lib/dates';
 import { formatInteger, formatMoney } from '@/shared/lib/numbers';
 import { consumptionsKeys } from '../api/consumptions.keys';
@@ -36,10 +38,12 @@ export function ConsumptionDetailModal({
   const consumption = useConsumption(code);
   const queryClient = useQueryClient();
   const [voiding, setVoiding] = useState(false);
+  // Escape cierra el detalle (A4-13), salvo mientras está el modal de anulación encima, que tiene el suyo
+  useModalEscape(onClose, !voiding);
 
   if (consumption.isPending) {
     return (
-      <Modal title={code} onClose={onClose} tone="light" titleClassName="font-number font-normal lining-nums tabular-nums" className="max-w-3xl">
+      <Modal title={code} onClose={onClose} tone="plain">
         <StatusText>Cargando consumo…</StatusText>
       </Modal>
     );
@@ -48,7 +52,7 @@ export function ConsumptionDetailModal({
   // 400 (formato de código) y 404 (no existe): el mensaje es el del backend
   if (consumption.isError) {
     return (
-      <Modal title={code} onClose={onClose} tone="light" titleClassName="font-number font-normal lining-nums tabular-nums" className="max-w-3xl">
+      <Modal title={code} onClose={onClose} tone="plain">
         <Alert variant="error">
           <AlertMessages messages={consumption.error.messages} />
         </Alert>
@@ -125,8 +129,8 @@ export function ConsumptionDetailModal({
 
   return (
     <>
-      <Modal title={`Consumo ${data.code}`} onClose={onClose} tone="light" titleClassName="font-number font-normal lining-nums tabular-nums" className="max-w-3xl">
-        <div className="flex flex-col gap-5">
+      <Modal title={`Consumo ${data.code}`} onClose={onClose} tone="plain">
+        <div className="flex flex-col gap-4">
           <div>
             <Badge variant={data.status === 'VOIDED' ? 'danger' : 'success'}>
               {CONSUMPTION_STATUSES[data.status]}
@@ -139,7 +143,7 @@ export function ConsumptionDetailModal({
             <section aria-labelledby="consumption-void-title" className="flex flex-col gap-3">
               <h3
                 id="consumption-void-title"
-                className="border-b border-accent-200 pb-1.5 text-sm font-bold uppercase tracking-[0.08em]"
+                className={modalStyles.sectionTitle}
               >
                 Anulación
               </h3>
@@ -148,10 +152,9 @@ export function ConsumptionDetailModal({
           )}
 
           {data.status === 'REGISTERED' && (
-            <div className="flex justify-end">
+            <div className={modalStyles.footer}>
               <Button
                 type="button"
-                size="lg"
                 disabled={!data.canVoid}
                 onClick={() => setVoiding(true)}
               >

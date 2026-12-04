@@ -1,16 +1,18 @@
+import { TABLE_PAGE_SIZE } from '@/shared/lib/pagination'
 import { toApiError } from '@/shared/api/ApiError'
 import { http } from '@/shared/api/http'
 import type { Paginated } from '@/shared/types/pagination'
 import type { Customer } from '@/features/cashier'
 import type {
   Consumption,
+  CustomerAccount,
   CustomerListFilters,
   CustomerListItem,
   UpdateCustomerAdminBody,
 } from '../types/customers'
 
 /** Clientes por página si la pantalla no puede calcular cuántos entran (contrato §3.8.1). */
-export const CUSTOMERS_PAGE_SIZE = 20
+export const CUSTOMERS_PAGE_SIZE = TABLE_PAGE_SIZE
 
 export async function listCustomers({
   documentType,
@@ -50,6 +52,16 @@ export async function getCustomer(id: number) {
 export async function updateCustomer(id: number, body: UpdateCustomerAdminBody) {
   try {
     const res = await http.patch<Customer>(`/customers/${id}`, body)
+    return res.data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** Cuenta de acceso (CTA-CLI, S5 §3.11.1). Solo el Administrador. */
+export async function getCustomerAccount(id: number) {
+  try {
+    const res = await http.get<CustomerAccount>(`/customers/${id}/cuenta`)
     return res.data
   } catch (error) {
     throw toApiError(error)

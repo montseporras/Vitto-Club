@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { deletePointsMovements } from './delete-points-movements.js';
 import { AccessTokenIssuer } from '../src/auth/domain/port/access-token-issuer.js';
 import type { AuthRole } from '../src/auth/domain/auth-role.js';
 import { toArgentinaDateString } from '../src/shared/time/argentina-date.js';
@@ -74,7 +75,7 @@ describe('Editar recompensas (e2e)', () => {
   });
 
   async function cleanDatabase() {
-    await prisma.pointsMovement.deleteMany();
+    await deletePointsMovements(prisma);
     await prisma.redemption.deleteMany();
     await prisma.reward.deleteMany();
     await prisma.pointsLot.deleteMany();
@@ -175,9 +176,9 @@ describe('Editar recompensas (e2e)', () => {
   });
 
   describe('PATCH /api/recompensas/:id', () => {
-    it('CA-35.1: stock 0 → 20: guarda, sube en el listado y audita "Stock: 0 → 20"', async () => {
+    it('CA-35.1: stock 0 → 20: guarda, no cambia el orden del listado (S5-45) y audita "Stock: 0 → 20"', async () => {
       const reward = await seedReward({ stock: 0, status: 'INACTIVE' });
-      await seedReward({ name: 'Licuado', updatedAt: new Date('2026-10-15T12:00:00.000Z') });
+      const newer = await seedReward({ name: 'Licuado', updatedAt: new Date('2026-10-15T12:00:00.000Z') });
 
       const res = await patch(reward.id, { stock: 20 }).expect(200);
 
@@ -186,7 +187,7 @@ describe('Editar recompensas (e2e)', () => {
         availabilityChange: null,
       });
       const list = await request(app.getHttpServer()).get('/api/recompensas').set(staffHeaders('ADMIN', admin)).expect(200);
-      expect(list.body.items[0].id).toBe(reward.id);
+      expect(list.body.items.map((item: { id: number }) => item.id)).toEqual([newer.id, reward.id]);
 
       const rows = await newAuditRows();
       expect(rows).toHaveLength(1);

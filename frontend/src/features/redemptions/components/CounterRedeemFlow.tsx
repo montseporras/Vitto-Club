@@ -94,6 +94,7 @@ export function CounterRedeemFlow({
         name={reward.name}
         description={reward.description}
         points={reward.points}
+        photoUrl={reward.photoUrl}
         tag={<RewardExpiryTag reward={reward} />}
       />
 
@@ -125,6 +126,7 @@ export function CounterRedeemFlow({
           Cancelar
         </Button>
         <Button
+          loading={confirm.isPending}
           type="button"
           disabled={validation !== null || confirm.isPending}
           onClick={() => confirm.mutate(reward.id, { onSuccess: setConfirmed })}

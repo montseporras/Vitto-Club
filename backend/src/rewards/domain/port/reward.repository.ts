@@ -7,13 +7,21 @@ import type { RewardStatusState } from '../reward-status-change.js';
 export const LISTABLE_REWARD_STATUSES = ['ACTIVE', 'DISABLED', 'INACTIVE'] as const;
 export type ListableRewardStatus = (typeof LISTABLE_REWARD_STATUSES)[number];
 
+// S5-45: el filtro "Orden" del listado, por fecha de alta. Más recientes es el valor por defecto.
+export const REWARD_LIST_ORDERS = ['RECENT', 'OLDEST'] as const;
+export type RewardListOrder = (typeof REWARD_LIST_ORDERS)[number];
+
 export type RewardListFilters = {
   // Parte del nombre, sin distinguir mayúsculas ni tildes
   q?: string;
   status?: ListableRewardStatus;
+  order: RewardListOrder;
   page: number;
   limit: number;
 };
+
+// US-34: lo que se guarda de la foto en la base (la imagen vive en Cloudinary)
+export type RewardPhoto = { publicId: string; url: string };
 
 // Cada recompensa con sus canjes CONFIRMED vigentes en este momento (§3.1, confirmedCount)
 export type RewardListItem = { reward: Reward; confirmedCount: number };
@@ -44,6 +52,9 @@ export abstract class RewardRepository {
   // US-35: guarda los datos editados y el estado que resultó; actualiza updatedAt
   abstract update(id: number, state: RewardEditableState): Promise<Reward>;
 
+  // US-34 (§3.5.2): guarda la foto (o la quita con null); actualiza updatedAt
+  abstract updatePhoto(id: number, photo: RewardPhoto | null): Promise<Reward>;
+
   // US-36: cambia solo el estado y el motivo; actualiza updatedAt
   abstract updateStatus(id: number, state: RewardStatusState): Promise<Reward>;
 
@@ -56,7 +67,7 @@ export abstract class RewardRepository {
   // US-34: la guarda en ACTIVE
   abstract create(reward: NewReward): Promise<Reward>;
 
-  // US-34 (§3.2.1): nunca devuelve DELETED. Orden updatedAt desc. `now` decide qué canjes
+  // US-34 (§3.2.1): nunca devuelve DELETED. Orden por fecha de alta (S5-45). `now` decide qué canjes
   // CONFIRMED siguen vigentes.
   abstract list(filters: RewardListFilters, now: Date): Promise<RewardListResult>;
 

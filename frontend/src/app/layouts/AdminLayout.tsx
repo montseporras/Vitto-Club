@@ -13,27 +13,26 @@ import { EmployeesPage } from '@/features/employees';
 // NUEVO (cambio 1): la pantalla de puntos, importada desde la API pública del
 // feature (su index.ts, archivo 10), nunca desde sus carpetas internas.
 import { PointsSettingsPage } from '@/features/points';
-import { StatusText } from '@/shared/components/feedback/StatusText';
+// US-14: Configuración → Notificaciones (mensajes automáticos e historial)
+import { NotificationsSettingsPage } from '@/features/notifications';
 import { AppHeader } from '@/shared/components/navigation/AppHeader';
 import { SideNav, type SideNavItem } from '@/shared/components/navigation/SideNav';
 import { Icon } from '@/shared/components/ui/Icon';
 import { ICONS } from '@/shared/components/ui/icons';
 import { Modal } from '@/shared/components/ui/Modal';
+import { useModalEscape } from '@/shared/hooks/useModalEscape';
 import { appHeaderStyles } from '@/styles/ui';
 
-// Menú lateral del Administrador, en el orden del prototipo v2. Recompensas, Misiones y
-// Estadísticas son de otros sprints: deshabilitadas con "Próx.", como en el prototipo. El resto
-// de las opciones que todavía no están construidas abre una pantalla "Próximamente".
+// Menú lateral del Administrador, en el orden del prototipo v2.
 const SOON = 'Próx.';
 const NAV: SideNavItem[] = [
   { id: 'rewards', to: PATHS.admin.rewards, label: 'Recompensas', icon: ICONS.gift },
   { id: 'redemptions', to: PATHS.admin.redemptions, label: 'Canjes', icon: ICONS.ticket },
-  { id: 'missions', disabled: true, tag: SOON, label: 'Misiones', icon: ICONS.target },
+  { id: 'missions', to: PATHS.admin.missions, label: 'Misiones', icon: ICONS.target },
   { id: 'customers', to: PATHS.admin.customers, label: 'Clientes', icon: ICONS.users },
   {
     id: 'statistics',
-    disabled: true,
-    tag: SOON,
+    to: PATHS.admin.statistics,
     label: 'Estadísticas y reportes',
     icon: ICONS.chart,
   },
@@ -58,8 +57,15 @@ const SECTIONS = [
     icon: ICONS.coins,
     description: 'Reglas con las que los clientes suman puntos en sus consumos.',
   },
-  // Otro sprint: deshabilitada con "Próx.", como en el prototipo v2
-  { id: 'notifications', label: 'Notificaciones', icon: ICONS.bell, soon: true },
+  // US-14 (contrato S5 §3.6.2 y §3.13): habilitada, con el subtítulo del contrato. No hay opción
+  // "Promociones": se envían desde esta misma sección (S5-36).
+  {
+    id: 'notifications',
+    label: 'Notificaciones',
+    icon: ICONS.bell,
+    description:
+      'Mensajes que el sistema envía automáticamente a los clientes, envío de promociones e historial de envíos.',
+  },
 ] as const;
 
 type Section = (typeof SECTIONS)[number];
@@ -67,11 +73,13 @@ type Section = (typeof SECTIONS)[number];
 export function AdminLayout() {
   // ¿Está abierto el modal de Configuración?
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Escape cierra la ventana de Configuración (A4-13)
+  useModalEscape(() => setSettingsOpen(false), settingsOpen);
   // Sección elegida en el menú lateral (arranca en la primera).
   const [activeSection, setActiveSection] = useState<Section>(SECTIONS[0]);
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="vc-staff flex min-h-svh flex-col">
       <AppHeader area="Administración" showBack={false}>
         {/* El Administrador también opera el mostrador: acceso directo a lo que ve el Cajero */}
         <Link to={PATHS.cashier.root} className={appHeaderStyles.action}>
@@ -95,15 +103,15 @@ export function AdminLayout() {
       </AppHeader>
 
       {/* Igual que el mostrador: el menú pegado a la izquierda y el contenido en el espacio que sobra */}
-      <div className="flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:py-8">
-        <aside className="lg:shrink-0">
+      <div className="flex w-full flex-1 gap-3 px-4 py-6 sm:gap-5 sm:px-6 lg:gap-8 lg:py-8">
+        <aside className="shrink-0">
           <SideNav
             label="Opciones de administración"
             title="Menú de administración"
             items={NAV}
             storageKey="vitto:menu-admin"
             collapsibleFrom="(min-width: 64rem)"
-            className="lg:sticky lg:top-24"
+            className="sticky top-24"
           />
         </aside>
 
@@ -151,8 +159,8 @@ export function AdminLayout() {
               // "pendiente (otro RF)"; ahora muestra la pantalla nueva.
               <PointsSettingsPage />
             ) : (
-              // No se llega: Notificaciones está deshabilitada en el menú. Los niveles van dentro de Puntos.
-              <StatusText>{activeSection.label}: pendiente (otro RF).</StatusText>
+              // US-14: Notificaciones. Es la última sección; los niveles van dentro de Puntos.
+              <NotificationsSettingsPage />
             )}
           </section>
         </Modal>

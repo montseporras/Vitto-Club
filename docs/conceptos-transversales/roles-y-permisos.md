@@ -33,7 +33,7 @@ En el frontend los roles se tipan con `Role` de `frontend/src/domain/roles.ts` y
 
 ## Matriz de permisos
 
-Sale de los `@Roles` de los controllers de `develop` (09/11/2026). Las rutas cuelgan de `/api`.
+Sale de los `@Roles` de los controllers de `develop` (03/12/2026). Las rutas cuelgan de `/api`.
 
 | Endpoints | Administrador | Cajero | Cliente |
 |---|---|---|---|
@@ -50,7 +50,13 @@ Sale de los `@Roles` de los controllers de `develop` (09/11/2026). Las rutas cue
 | `GET /customers/me`, `PATCH /customers/me`, `GET /customers/me/puntos`, `/consumos`, `/movimientos` | No | No | Sí |
 | `GET /consumos/preview`, `POST /consumos`, `PATCH /consumos/:code/anular` | Sí | Sí (anula solo los propios, < 24 h) | No |
 | `GET /consumos`, `GET /consumos/:code` | Sí | No | No |
-| `GET /movimientos-de-puntos` | Sí | No | No |
+| `GET /customers/:id/cuenta` (cuenta de acceso del cliente, CTA-CLI) | Sí | No | No |
+| `PUT`/`DELETE /customers/me/foto` (foto de perfil) | No | No | Sí |
+| `PUT`/`DELETE /recompensas/:id/foto` | Sí | No | No |
+| `GET`/`POST /misiones`, `GET`/`PATCH /misiones/:id`, `GET /misiones/:id/completadas`, `PATCH /misiones/:id/eliminar` | Sí | No | No |
+| `GET /customers/:id/misiones` | Sí | Sí | No |
+| `GET /customers/me/misiones`, `PATCH /customers/me/misiones/:id/reclamar` | No | No | Sí |
+| `GET /estadisticas/clientes`, `/consumos`, `/puntos`, `/programa`, `/reporte.pdf` | Sí | No | No |
 | `GET /auditoria`, `GET /auditoria/actores` | Sí | No | No |
 | `GET /recompensas`, `GET /recompensas/:id`, `POST /recompensas`, `PATCH /recompensas/:id`, `…/activar`, `…/desactivar`, `…/eliminar` | Sí | No | No |
 | `GET /recompensas/disponibles` | Sí | Sí | No |
@@ -59,6 +65,9 @@ Sale de los `@Roles` de los controllers de `develop` (09/11/2026). Las rutas cue
 | `GET /canjes` | Sí | No | No |
 | `PATCH /canjes/:code/usar`, `PATCH /canjes/:code/rechazar` | Sí | Sí | No |
 | `GET /canjes/:code` (Canjes por código, US-41) | Sí | Sí | No |
+| `GET /configuracion/mensajes`, `PUT /configuracion/mensajes` (mensajes automáticos y puntos de cumpleaños, US-14) | Sí | No | No |
+| `GET /notificaciones`, `POST /notificaciones/:id/reenviar` (historial y reenvío, US-14) | Sí | No | No |
+| `GET /promociones/destinatarios`, `POST /promociones/envios`, `GET /promociones/envios`, `PATCH /promociones/envios/:id/cancelar` (promociones, US-15 y US-49) | Sí | No | No |
 
 
 ## Efecto de una baja o un cambio de rol
@@ -70,12 +79,12 @@ consultar la base en cada pedido. Ver [autenticación y sesiones](./autenticacio
 
 | Rol | Entra a | Menú |
 |---|---|---|
-| Cliente | `/mi-cuenta` | Barra inferior: Inicio, Historial, Misiones ("Próx."), Canjes. "Mi perfil" desde el ícono superior |
+| Cliente | `/mi-cuenta` | Barra: Inicio, Mis canjes, Recompensas y Mi perfil. Misiones se abre desde Inicio y Mis canjes |
 | Cajero | `/caja` (redirige a `/caja/cliente`) | Buscar cliente, Nuevo cliente (`/caja/alta-cliente`), Canjes por código (`/caja/canje`) |
-| Administrador | `/admin` (redirige a `/admin/clientes`) | 7 opciones desde el 25/10: Recompensas, Canjes, Misiones ("Próx."), Clientes, Estadísticas y reportes ("Próx."), Auditoría y Consumos. "Buscar cliente" y "Movimientos de puntos" salieron del menú; sus rutas viejas (`/admin/buscar-cliente`, `/admin/movimientos`) solo redirigen. Configuración (modal): Empleados, Puntos y Notificaciones ("Próx.") |
+| Administrador | `/admin` (redirige a `/admin/clientes`) | Recompensas, Canjes, Misiones, Clientes, Estadísticas y reportes, Auditoría y Consumos. "Buscar cliente" y "Movimientos de puntos" salieron del menú; sus rutas viejas (`/admin/buscar-cliente`, `/admin/movimientos`) solo redirigen. Configuración (modal): Empleados, Puntos y Notificaciones |
 
 ## Referencias
 
 - Test de la matriz: `backend/test/endpoint-permissions.e2e-spec.ts`. Ver [testing/auth](../testing/auth.md).
 - Códigos de error: [errores y códigos](./errores-y-codigos.md).
-- Contratos: `docs/sprint-3/API_CONTRACT_SPRINT_3.md` §4 y `docs/sprint-4/API_CONTRACT_SPRINT_4.md` §4.
+- Contratos: `docs/sprint-3/API_CONTRACT_SPRINT_3.md` §4 , `docs/sprint-4/API_CONTRACT_SPRINT_4.md` §4 y `docs/sprint-5/API_CONTRACT_SPRINT_5.md` §4.

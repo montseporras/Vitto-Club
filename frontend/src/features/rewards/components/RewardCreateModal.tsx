@@ -4,10 +4,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { FormField } from '@/shared/components/forms/FormField'
+import { ImagePicker } from '@/shared/components/forms/ImagePicker'
 import { StatusText } from '@/shared/components/feedback/StatusText'
 import { Alert, AlertMessages } from '@/shared/components/ui/Alert'
 import { Badge } from '@/shared/components/ui/Badge'
+import { SubmitHint } from '@/shared/components/forms/SubmitHint'
 import { Button } from '@/shared/components/ui/Button'
+import { DeleteButton } from '@/shared/components/ui/DeleteButton'
+import { Switch } from '@/shared/components/ui/Switch'
+import { useMissingFields } from '@/shared/hooks/useMissingFields'
+import { useUndoableAction } from '@/shared/hooks/useUndoableAction'
+import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard'
 import { Icon } from '@/shared/components/ui/Icon'
 import { ICONS } from '@/shared/components/ui/icons'
 import { DatePicker } from '@/shared/components/ui/DatePicker'
@@ -17,14 +24,16 @@ import { useToast } from '@/shared/components/feedback/useToast'
 import { todayIsoInTimeZone } from '@/shared/lib/dates'
 import { cn } from '@/shared/lib/utils'
 import { modalStyles } from '@/styles/ui'
-import type { ApiError } from '@/shared/api/ApiError'
+import { toApiError, type ApiError } from '@/shared/api/ApiError'
 import {
   useActivateReward,
   useAdminReward,
   useCreateReward,
   useDeleteReward,
+  useDeleteRewardPhoto,
   useDeactivateReward,
   useUpdateReward,
+  useUploadRewardPhoto,
 } from '../api/rewards.queries'
 import {
   createRewardSchema,
@@ -32,6 +41,7 @@ import {
   type CreateRewardFormOutput,
 } from '../schemas/create-reward.schema'
 import type { Reward } from '../types/reward'
+import { RewardImage } from './RewardImage'
 
 const REWARD_FORM_FIELDS = ['name', 'description', 'points', 'stock', 'expiresAt'] as const
 type RewardFormField = (typeof REWARD_FORM_FIELDS)[number]
@@ -40,9 +50,22 @@ function isRewardFormField(field: string): field is RewardFormField {
   return REWARD_FORM_FIELDS.some((candidate) => candidate === field)
 }
 
+// La foto se aplica al guardar, como en el prototipo: una elegida para subir o la guardada para quitar
+type PhotoChange = { kind: 'file'; file: File } | { kind: 'remove' } | null
+
+// Contrato S5 §3.5.2
+const PHOTO_NOT_UPLOADED = 'La recompensa se guardó, pero no se pudo subir la foto.'
+
 type RewardCreateModalProps = {
   onClose: () => void
   rewardId?: number
+  /** Duplicar: abre "Crear" con los datos de esta recompensa (sin la foto) y el nombre "(copia)". */
+  duplicateFromId?: number
+  /**
+   * Eliminar: la pantalla del listado oculta la recompensa y ofrece "Deshacer" antes de mandar la
+   * baja. Si no se pasa, se elimina al confirmar.
+   */
+  onDeleteRequested?: (reward: Reward) => void
 }
 
 function RewardDialog({
@@ -99,15 +122,31 @@ function rewardStatusVariant(reward: Reward) {
   return 'neutral'
 }
 
-export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps) {
+export function RewardCreateModal({
+  onClose,
+  rewardId,
+  duplicateFromId,
+  onDeleteRequested,
+}: RewardCreateModalProps) {
   const [serverError, setServerError] = useState<{ messages: string[] } | null>(null)
   const [actionError, setActionError] = useState<ApiError | null>(null)
   const [deactivateDialogOpen, setDeactivateDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [photoChange, setPhotoChange] = useState<PhotoChange>(null)
+  // Error de la foto que devuelve el backend (400 INVALID_IMAGE), debajo del selector
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  // Si al crear falla la foto, el modal sigue abierto en modo Editar (decisión de Melisa)
+  const [createdId, setCreatedId] = useState<number | undefined>(undefined)
   const today = todayIsoInTimeZone('America/Argentina/Buenos_Aires')
-  const isEditing = rewardId !== undefined
-  const rewardQuery = useAdminReward(rewardId)
+  const currentId = rewardId ?? createdId
+  const isEditing = currentId !== undefined
+  const rewardQuery = useAdminReward(currentId)
   const reward = rewardQuery.data
+  const sourceQuery = useAdminReward(isEditing ? undefined : duplicateFromId)
+  const source = sourceQuery.data
+  const runUndoable = useUndoableAction()
+  // El interruptor cambia al instante; mientras se confirma (o se puede deshacer) manda este valor
+  const [optimisticActive, setOptimisticActive] = useState<boolean | null>(null)
   const schema = useMemo(
     () =>
       createRewardSchema(today, {
@@ -121,6 +160,8 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
   const activateMutation = useActivateReward()
   const deactivateMutation = useDeactivateReward()
   const deleteMutation = useDeleteReward()
+  const uploadPhotoMutation = useUploadRewardPhoto()
+  const deletePhotoMutation = useDeleteRewardPhoto()
   const showToast = useToast()
   const {
     register,
@@ -128,7 +169,7 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
     setError,
     reset,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CreateRewardFormInput, unknown, CreateRewardFormOutput>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -140,7 +181,7 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
       expiresAt: '',
       noExpiry: false,
     },
-    mode: 'onTouched',
+    mode: 'onChange',
   })
 
   useEffect(() => {
@@ -156,6 +197,24 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
     })
   }, [reward, reset])
 
+  // Duplicar: los datos de la recompensa original, con "(copia)" en el nombre. La foto no se copia.
+  useEffect(() => {
+    if (!source) return
+    reset({
+      name: `${source.name} (copia)`.slice(0, 80),
+      description: source.description ?? '',
+      points: String(source.points),
+      stock: source.stock === null ? '' : String(source.stock),
+      unlimitedStock: source.stock === null,
+      expiresAt: source.expiresAt ?? '',
+      noExpiry: source.expiresAt === null,
+    })
+  }, [source, reset])
+
+  // Cerrar con cambios sin guardar (cruz, Cancelar o Escape) pregunta antes
+  const { guard, dialog: unsavedDialog } = useUnsavedChangesGuard(isDirty || photoChange !== null)
+  const requestClose = guard(onClose)
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -166,17 +225,18 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
         setDeactivateDialogOpen(false)
         setActionError(null)
       } else {
-        onClose()
+        requestClose()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [deactivateDialogOpen, deleteDialogOpen, onClose])
+  }, [deactivateDialogOpen, deleteDialogOpen, requestClose])
 
   const descriptionLength = useWatch({ control, name: 'description' })?.length ?? 0
 
-  const onSubmit = (data: CreateRewardFormOutput) => {
+  const onSubmit = async (data: CreateRewardFormOutput) => {
     setServerError(null)
+    setPhotoError(null)
     const handleError = (error: ApiError) => {
       if (error.code === 'REWARD_NAME_IN_USE') {
         setError(
@@ -201,73 +261,158 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
       if (!mappedFieldError) setServerError(error)
     }
 
-    if (isEditing && rewardId !== undefined) {
-      updateMutation.mutate(
-        { id: rewardId, body: data },
-        {
-          onSuccess: ({ availabilityChange }) => {
-            const availabilityMessage =
-              availabilityChange === 'ENABLED'
-                ? ' La recompensa volvió a estar disponible.'
-                : availabilityChange === 'DISABLED'
-                  ? ' La recompensa quedó deshabilitada porque no tiene stock o está vencida.'
-                  : ''
-            showToast(`Recompensa guardada.${availabilityMessage}`)
-            onClose()
-          },
-          onError: handleError,
-        },
-      )
+    // Sube o quita la foto pendiente (S5 §3.5.2). Devuelve el error, si falló.
+    const change = photoChange
+    const applyPhoto = async (id: number): Promise<ApiError | null> => {
+      if (!change) return null
+      try {
+        if (change.kind === 'file') {
+          await uploadPhotoMutation.mutateAsync({ id, file: change.file })
+        } else {
+          await deletePhotoMutation.mutateAsync(id)
+        }
+        setPhotoChange(null)
+        return null
+      } catch (error) {
+        return toApiError(error)
+      }
+    }
+
+    // Si la foto falla (decisión de Melisa, opción a): el INVALID_IMAGE va debajo del selector; si
+    // los datos ya se guardaron y no se pudo subir, el aviso del contrato; si no, el mensaje del
+    // backend, sin textos nuevos.
+    const showPhotoFailure = (error: ApiError, dataSaved: boolean) => {
+      const invalidImage = error.code === 'INVALID_IMAGE'
+      if (invalidImage) setPhotoError(error.messages[0] ?? null)
+      if (change?.kind === 'file' && dataSaved) {
+        setServerError({ messages: [PHOTO_NOT_UPLOADED] })
+      } else if (!invalidImage) {
+        setServerError(error)
+      }
+    }
+
+    if (isEditing && currentId !== undefined) {
+      let availabilityMessage = ''
+      let dataSaved = false
+      // Si solo cambió la foto, no se manda el PATCH (no deja un "Modificó recompensa" vacío)
+      if (isDirty || !change) {
+        try {
+          const { availabilityChange } = await updateMutation.mutateAsync({
+            id: currentId,
+            body: data,
+          })
+          availabilityMessage =
+            availabilityChange === 'ENABLED'
+              ? ' La recompensa volvió a estar disponible.'
+              : availabilityChange === 'DISABLED'
+                ? ' La recompensa quedó deshabilitada porque no tiene stock o está vencida.'
+                : ''
+          dataSaved = true
+        } catch (error) {
+          handleError(toApiError(error))
+          return
+        }
+      }
+      const photoFailure = await applyPhoto(currentId)
+      if (photoFailure) {
+        showPhotoFailure(photoFailure, dataSaved)
+        return
+      }
+      showToast(`Recompensa guardada.${availabilityMessage}`)
+      onClose()
       return
     }
 
-    createMutation.mutate(data, {
-      onSuccess: () => {
-        showToast('Recompensa guardada.')
-        onClose()
+    // Al crear, la foto se sube después del POST, con el id nuevo (S5 §3.5.2)
+    let created: Reward
+    try {
+      created = await createMutation.mutateAsync(data)
+    } catch (error) {
+      handleError(toApiError(error))
+      return
+    }
+    const photoFailure = await applyPhoto(created.id)
+    if (photoFailure) {
+      setCreatedId(created.id)
+      showPhotoFailure(photoFailure, true)
+      return
+    }
+    showToast('Recompensa guardada.')
+    onClose()
+  }
+
+  // Interruptor encendido: se activa al instante, sin "Guardar"
+  const activate = () => {
+    if (currentId === undefined) return
+    setServerError(null)
+    setOptimisticActive(true)
+    activateMutation.mutate(currentId, {
+      onSuccess: ({ reward: activatedReward }) => {
+        setOptimisticActive(null)
+        showToast(
+          activatedReward.status === 'DISABLED'
+            ? 'Recompensa activada, pero sin stock o vencida: los clientes no la ven hasta que la repongas.'
+            : 'Recompensa activada',
+        )
       },
-      onError: handleError,
+      onError: (error) => {
+        setOptimisticActive(null)
+        setServerError(error)
+      },
     })
   }
 
-  const activate = () => {
-    if (rewardId === undefined) return
+  // Interruptor apagado: se ve al instante y hay unos segundos para deshacer antes de mandarlo
+  const deactivateWithUndo = () => {
+    if (currentId === undefined) return
+    const id = currentId
     setServerError(null)
-    activateMutation.mutate(rewardId, {
-      onSuccess: ({ reward: activatedReward }) => {
-        showToast(
-          activatedReward.status === 'DISABLED'
-            ? 'Se activó, pero quedó deshabilitada porque no tiene stock o está vencida. Reponé el stock o extendé la fecha.'
-            : 'Recompensa activada.',
-        )
-        onClose()
+    setOptimisticActive(false)
+    runUndoable({
+      message: 'Recompensa desactivada',
+      undoneMessage: 'La recompensa sigue activa',
+      commit: async () => {
+        const { rejectedRedemptions } = await deactivateMutation.mutateAsync(id)
+        setOptimisticActive(null)
+        if (rejectedRedemptions > 0) {
+          showToast(`Recompensa desactivada. Se rechazaron ${rejectedRedemptions} canjes confirmados.`)
+        }
       },
-      onError: setServerError,
+      onUndo: () => setOptimisticActive(null),
+      onError: () => setOptimisticActive(null),
     })
+  }
+
+  const onToggleActive = (next: boolean) => {
+    if (!reward) return
+    if (next) {
+      activate()
+    } else if ((reward.confirmedCount ?? 0) > 0) {
+      // Desactivar rechaza los canjes confirmados: eso se avisa antes
+      setActionError(null)
+      setDeactivateDialogOpen(true)
+    } else {
+      deactivateWithUndo()
+    }
   }
 
   const confirmDeactivate = () => {
-    if (rewardId === undefined) return
-    setActionError(null)
-    deactivateMutation.mutate(rewardId, {
-      onSuccess: ({ rejectedRedemptions }) => {
-        const rejectedMessage =
-          rejectedRedemptions > 0
-            ? ` Se rechazaron ${rejectedRedemptions} canjes confirmados.`
-            : ''
-        showToast(`Recompensa desactivada.${rejectedMessage}`)
-        onClose()
-      },
-      onError: setActionError,
-    })
+    setDeactivateDialogOpen(false)
+    deactivateWithUndo()
   }
 
   const confirmDelete = () => {
-    if (rewardId === undefined) return
+    if (currentId === undefined) return
     setActionError(null)
-    deleteMutation.mutate(rewardId, {
+    if (onDeleteRequested && reward) {
+      setDeleteDialogOpen(false)
+      onDeleteRequested(reward)
+      onClose()
+      return
+    }
+    deleteMutation.mutate(currentId, {
       onSuccess: () => {
-        showToast('Recompensa eliminada.')
+        showToast('Recompensa eliminada')
         onClose()
       },
       onError: setActionError,
@@ -283,13 +428,26 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
   const formErrorMessages = serverError?.messages ?? []
   const unlimitedStock = useWatch({ control, name: 'unlimitedStock' })
   const noExpiry = useWatch({ control, name: 'noExpiry' })
+  // Qué falta para poder guardar: el stock y el vencimiento solo si no se marcó "sin límite" / "no vence"
+  const missing = useMissingFields(
+    control,
+    { name: 'Nombre', description: 'Descripción', points: 'Puntos', stock: 'Stock', expiresAt: 'Vencimiento' },
+    ['description', ...(unlimitedStock ? (['stock'] as const) : []), ...(noExpiry ? (['expiresAt'] as const) : [])],
+  )
+  const isActiveOn = optimisticActive ?? reward?.status !== 'INACTIVE'
   const isPending =
     createMutation.isPending ||
     updateMutation.isPending ||
     activateMutation.isPending ||
     deactivateMutation.isPending ||
-    deleteMutation.isPending
-  const title = isEditing ? 'Editar recompensa' : 'Crear recompensa'
+    deleteMutation.isPending ||
+    uploadPhotoMutation.isPending ||
+    deletePhotoMutation.isPending
+  const title = isEditing
+    ? 'Editar recompensa'
+    : duplicateFromId !== undefined
+      ? 'Duplicar recompensa'
+      : 'Crear recompensa'
 
   if (isEditing && rewardQuery.isPending) {
     return (
@@ -332,7 +490,7 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
       >
         <button
           type="button"
-          onClick={onClose}
+          onClick={requestClose}
           aria-label="Cerrar"
           title="Cerrar"
           className={modalStyles.closeIcon}
@@ -346,12 +504,29 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
         {isEditing && reward && (
           <div className="mt-1 mb-3 flex flex-wrap items-center gap-2 text-[13px] text-[#5c5249]">
             <span>Estado:</span>
-            <Badge variant={rewardStatusVariant(reward)} className="normal-case tracking-normal">
-              {rewardStatusLabel(reward)}
-            </Badge>
+            {/* Mientras el interruptor espera (o se puede deshacer), el estado ya muestra el cambio */}
+            {optimisticActive === null ? (
+              <Badge variant={rewardStatusVariant(reward)} className="normal-case tracking-normal">
+                {rewardStatusLabel(reward)}
+              </Badge>
+            ) : (
+              <Badge variant={optimisticActive ? 'success' : 'danger'} className="normal-case tracking-normal">
+                {optimisticActive ? 'Activa' : 'Inactiva'}
+              </Badge>
+            )}
             <span>
               · Canjes confirmados: <strong>{reward.confirmedCount ?? 0}</strong>
             </span>
+            {/* Activar o desactivar se aplica al instante, sin el botón "Guardar" */}
+            <Switch
+              className="ml-auto"
+              checked={isActiveOn}
+              onChange={onToggleActive}
+              label={`Recompensa ${reward.name} activa`}
+              onText="Activa"
+              offText="Inactiva"
+              pending={activateMutation.isPending}
+            />
           </div>
         )}
 
@@ -367,40 +542,34 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
             Recompensa
           </legend>
 
-          <div className="grid gap-1.5">
-            <p className="text-sm font-semibold text-[#3b2a20]">Foto que verán los clientes</p>
-            <div className="flex flex-wrap items-center gap-3.5">
-              <div
-                role="img"
-                aria-label="Imagen genérica"
-                className="grid size-24 place-items-center rounded-[14px] bg-[#fbe6d4] text-[#a8532a]"
-              >
-                <Icon d={ICONS.gift} className="size-8" />
-              </div>
-              <div className="grid justify-items-start gap-1.5">
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled
-                    className="h-[34px] rounded-lg px-3.5 text-[13px]"
-                  >
-                    Elegir imagen
-                  </Button>
-                  <Badge
-                    variant="accent"
-                    className="px-3 text-[10px] normal-case tracking-normal"
-                  >
-                    Próximamente
-                  </Badge>
-                </div>
-                <p className="text-[11px] text-[#7a6e63]">
-                  La carga de imágenes llega en el Sprint 5. Mientras tanto, los clientes ven la
-                  imagen genérica.
-                </p>
-              </div>
-            </div>
-          </div>
+          {/* US-34: foto con vista previa, "Elegir imagen" y "Quitar" (S5 §3.5.2) */}
+          <ImagePicker
+            label="Foto que ven los clientes"
+            // Los clientes la ven en 4:3 (catálogo y detalle)
+            crop={{ aspect: 4 / 3, width: 1200, height: 900 }}
+            photoUrl={reward?.photoUrl ?? null}
+            previewAlt="Foto de la recompensa"
+            placeholder={
+              <RewardImage
+                photoUrl={null}
+                className="size-24 rounded-[14px]"
+                iconClassName="size-7"
+                genericLabel="Imagen genérica"
+              />
+            }
+            hint="JPG, PNG o WebP de hasta 2 MB. Sin foto, los clientes ven la imagen genérica."
+            error={photoError}
+            disabled={isPending}
+            onSelect={(file) => {
+              setPhotoError(null)
+              setPhotoChange({ kind: 'file', file })
+            }}
+            onRemove={() => {
+              setPhotoError(null)
+              // Una elegida y no subida solo se descarta; la guardada se quita al guardar
+              setPhotoChange(reward?.photoUrl ? { kind: 'remove' } : null)
+            }}
+          />
 
           <FormField
             id="reward-name"
@@ -527,51 +696,35 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
 
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#fbe6d4] pt-3">
           {isEditing && reward ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={isPending}
-                onClick={() => {
-                  if (reward.status === 'INACTIVE') {
-                    activate()
-                  } else {
-                    setServerError(null)
-                    setActionError(null)
-                    setDeactivateDialogOpen(true)
-                  }
-                }}
-              >
-                {reward.status === 'INACTIVE' ? 'Activar' : 'Desactivar'}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={isPending}
-                className="text-[#b3261e]"
-                onClick={() => {
-                  setServerError(null)
-                  setActionError(null)
-                  setDeleteDialogOpen(true)
-                }}
-              >
-                Eliminar
-              </Button>
-            </div>
+            <DeleteButton
+              type="button"
+              variant="ghost"
+              disabled={isPending}
+              onClick={() => {
+                setServerError(null)
+                setActionError(null)
+                setDeleteDialogOpen(true)
+              }}
+            />
           ) : (
             <span />
           )}
+          {missing.length > 0 && <SubmitHint id="reward-missing" missing={missing} />}
           <div className="ml-auto flex flex-wrap gap-2">
             <Button
               type="button"
               variant="secondary"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isPending}
-              className="h-10"
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isPending} className="h-10">
+            <Button
+              type="submit"
+              loading={isPending}
+              disabled={isPending || missing.length > 0}
+              aria-describedby={missing.length > 0 ? 'reward-missing' : undefined}
+            >
               {isPending
                 ? 'Guardando…'
                 : isEditing
@@ -582,6 +735,7 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
         </div>
       </form>
       </div>
+      {unsavedDialog}
       {deactivateDialogOpen && reward && (
         <RewardDialog
           title="Desactivar recompensa"
@@ -621,6 +775,7 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
                 Cancelar
               </Button>
               <Button
+                loading={deactivateMutation.isPending}
                 type="button"
                 disabled={deactivateMutation.isPending}
                 onClick={confirmDeactivate}
@@ -642,8 +797,8 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
         >
           <div className="grid gap-4">
             <p className="text-[15px] text-[#3b2a20]">
-              ¿Eliminar <strong>{reward.name}</strong>? Va a dejar de aparecer en el catálogo y no
-              se puede deshacer.
+              ¿Eliminar <strong>{reward.name}</strong>? Va a dejar de aparecer en el catálogo. Si te
+              equivocás, tenés unos segundos para deshacerlo.
             </p>
             {(reward.confirmedCount ?? 0) > 0 && (
               <Alert variant="error">
@@ -669,13 +824,13 @@ export function RewardCreateModal({ onClose, rewardId }: RewardCreateModalProps)
               >
                 Cancelar
               </Button>
-              <Button
+              <DeleteButton
+                loading={deleteMutation.isPending}
                 type="button"
+                variant="danger"
                 disabled={deleteMutation.isPending}
                 onClick={confirmDelete}
-              >
-                Eliminar
-              </Button>
+              />
             </div>
           </div>
         </RewardDialog>

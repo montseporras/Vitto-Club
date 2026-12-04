@@ -19,6 +19,13 @@ type FilterSelectProps = {
   variant?: 'bar' | 'field'
   disabled?: boolean
   className?: string
+  /** Clases extra del botón (ej. un selector más bajo). */
+  buttonClassName?: string
+  /** 'top': la lista se abre hacia arriba, para campos al pie de un modal. */
+  placement?: 'bottom' | 'top'
+  'aria-label'?: string
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
 }
 
 /**
@@ -34,6 +41,11 @@ export function FilterSelect({
   variant = 'field',
   disabled,
   className,
+  buttonClassName,
+  placement = 'bottom',
+  'aria-label': ariaLabel,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }: FilterSelectProps) {
   const listId = useId()
   const [open, setOpen] = useState(false)
@@ -50,6 +62,12 @@ export function FilterSelect({
     document.addEventListener('mousedown', closeOnOutsideClick)
     return () => document.removeEventListener('mousedown', closeOnOutsideClick)
   }, [open])
+
+  // En listas largas (ej. los meses), la opción resaltada queda a la vista
+  useEffect(() => {
+    if (!open) return
+    document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [open, active, listId])
 
   const openList = () => {
     const index = options.findIndex((option) => option.value === value)
@@ -77,6 +95,8 @@ export function FilterSelect({
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Escape' && open) {
       event.preventDefault()
+      // Que Escape cierre la lista y no el modal que la contiene
+      event.stopPropagation()
       setOpen(false)
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -102,6 +122,9 @@ export function FilterSelect({
         aria-controls={listId}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
         className={cn(
@@ -109,6 +132,7 @@ export function FilterSelect({
           variant === 'bar'
             ? 'h-[34px] border-0 bg-transparent p-0 text-[13px] text-[#2b1a10]'
             : 'h-[42px] rounded-xl border border-[#ecd3bd] bg-white px-3 text-sm text-[#3b2a20] focus-visible:border-[#a9532b] focus-visible:ring-[3px] focus-visible:ring-[#f5d6bf] disabled:bg-[#fbf3ea] disabled:opacity-60',
+          buttonClassName,
         )}
       >
         <span className="truncate">{selected?.label ?? ''}</span>
@@ -123,7 +147,10 @@ export function FilterSelect({
           id={listId}
           role="listbox"
           aria-labelledby={id}
-          className="absolute top-[calc(100%+6px)] left-0 z-60 max-h-64 min-w-full overflow-auto rounded-[14px] border border-[#f6d0b1] bg-white p-1.5 shadow-[0_20px_25px_-5px_rgba(126,62,32,0.15),0_8px_10px_-6px_rgba(126,62,32,0.12)]"
+          className={cn(
+            placement === 'top' ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]',
+            'absolute left-0 z-60 max-h-64 min-w-full overflow-auto rounded-[14px] border border-[#f6d0b1] bg-white p-1.5 shadow-[0_20px_25px_-5px_rgba(126,62,32,0.15),0_8px_10px_-6px_rgba(126,62,32,0.12)]',
+          )}
         >
           {options.map((option, index) => (
             <li

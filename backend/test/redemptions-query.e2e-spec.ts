@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { AccessTokenIssuer } from '../src/auth/domain/port/access-token-issuer.js';
 import type { AuthRole } from '../src/auth/domain/auth-role.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { deletePointsMovements } from './delete-points-movements.js';
 import { REDEMPTION_DURATION_MS } from '../src/redemptions/domain/redemption.js';
 import { toArgentinaDateString } from '../src/shared/time/argentina-date.js';
 
@@ -65,7 +66,7 @@ describe('Consultar canjes (e2e, US-45)', () => {
   });
 
   async function cleanDatabase() {
-    await prisma.pointsMovement.deleteMany();
+    await deletePointsMovements(prisma);
     await prisma.pointsLot.deleteMany();
     await prisma.customerPoints.deleteMany();
     await prisma.redemption.deleteMany();
@@ -223,7 +224,7 @@ describe('Consultar canjes (e2e, US-45)', () => {
       expect(first).toMatchObject({
         code: 'AAAAAA',
         status: 'CONFIRMED',
-        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150 },
+        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150, photoUrl: null },
         resolvedAt: null,
         rejectionReason: null,
         canCancel: true,
@@ -231,7 +232,7 @@ describe('Consultar canjes (e2e, US-45)', () => {
       const byCode = Object.fromEntries(res.body.items.map((item: { code: string }) => [item.code, item]));
       expect(byCode.RRRRRR).toMatchObject({ status: 'REJECTED', rejectionReason: 'Sin insumo', canCancel: false });
       // Recompensa dada de baja: conserva el nombre (snapshot)
-      expect(byCode.UUUUUU.reward).toEqual({ id: s.brunch.id, name: 'Brunch para dos', points: 400 });
+      expect(byCode.UUUUUU.reward).toEqual({ id: s.brunch.id, name: 'Brunch para dos', points: 400, photoUrl: null });
       expect(JSON.stringify(res.body)).not.toContain('Bruno');
     });
 
@@ -320,7 +321,7 @@ describe('Consultar canjes (e2e, US-45)', () => {
         createdAt: s.at.BBBBBB.toISOString(),
         expiresAt: new Date(s.at.BBBBBB.getTime() + REDEMPTION_DURATION_MS).toISOString(),
         status: 'CONFIRMED',
-        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150 },
+        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150, photoUrl: null },
         customer: { id: s.carolina.id, firstName: 'Carolina', lastName: 'Fernández', documentType: 'DNI', documentNumber: '38456001' },
         origin: 'APP',
         confirmedBy: null,

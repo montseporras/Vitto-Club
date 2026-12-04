@@ -7,8 +7,11 @@ import type {
 } from '@/features/cashier'
 import type { Level } from '@/domain/levels'
 import type { Consumption } from '@/features/customers'
+import { addMonths, monthKeyInArgentina } from '@/features/missions'
+import type { MyCustomerMission, StaffCustomerMission } from '@/features/missions'
 import { API_URL } from '@/shared/api/http'
 import { accountFromRequest } from './auth.handlers'
+import { withLevelBenefits } from './level-benefits.seed'
 
 // Body de PATCH /api/customers/:id (lo edita el Administrador desde Clientes)
 type PatchCustomerBody = {
@@ -146,6 +149,13 @@ const STAFF_EMAILS = [
 // el login de auth.handlers.ts la usa y responde mustChangePassword: true.
 export const initialPasswords = new Map<number, string>()
 
+// FOTO-PERFIL: foto de cada cliente (id -> URL del navegador)
+export const customerPhotos = new Map<number, string>()
+const withPhoto = (customer: Customer) => ({ ...customer, photoUrl: customerPhotos.get(customer.id) ?? null })
+
+// CTA-CLI: id del cliente de ejemplo que no tiene cuenta
+const CUSTOMER_WITHOUT_ACCOUNT_ID = 2
+
 // Igual que normalizeDocumentNumber del backend
 const normalizeDocument = (value: string) =>
   value.replace(/[\s.-]/g, '').toUpperCase()
@@ -225,16 +235,16 @@ export function levelOf(lifetimePoints: number): CustomerPoints['level'] {
   const current = LEVEL_ORDER[index]
   const next = LEVEL_ORDER[index + 1] ?? null
   if (!next) {
-    return { current: current.level, next: null, currentMinPoints: current.min, nextMinPoints: null, pointsToNext: 0, progressPercent: 100 }
+    return withLevelBenefits({ current: current.level, next: null, currentMinPoints: current.min, nextMinPoints: null, pointsToNext: 0, progressPercent: 100 })
   }
-  return {
+  return withLevelBenefits({
     current: current.level,
     next: next.level,
     currentMinPoints: current.min,
     nextMinPoints: next.min,
     pointsToNext: next.min - lifetimePoints,
     progressPercent: Math.round(((lifetimePoints - current.min) / (next.min - current.min)) * 100),
-  }
+  })
 }
 
 // 'YYYY-MM-DD' en hora de Argentina
@@ -258,6 +268,247 @@ function checkCustomerAccess(request: Request, id: string) {
   const customer = customers.find((c) => c.id === Number(id))
   if (!customer) return { error: errorResponse(404, `No existe el cliente ${id}.`, path) }
   return { account, customer }
+}
+
+export function customerMissionPeriodFromRequest(request: Request) {
+  const requested = new URL(request.url).searchParams.get('period')
+  if (!requested) return monthKeyInArgentina()
+
+  const currentMonth = monthKeyInArgentina()
+  const match = /^(\d{4})-(\d{2})$/.exec(requested)
+  if (!match) return null
+  const monthNumber = Number(match[2])
+  if (
+    monthNumber < 1 ||
+    monthNumber > 12 ||
+    requested > currentMonth ||
+    requested < addMonths(currentMonth, -12)
+  ) {
+    return null
+  }
+  return requested
+}
+
+function monthEndDate(period: string) {
+  const [year, month] = period.split('-').map(Number)
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+}
+
+function monthTimestamp(period: string, day: number) {
+  const [year, month] = period.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month - 1, Math.min(day, lastDay), 12)).toISOString()
+}
+
+function customerMission(
+  mission: Omit<StaffCustomerMission, 'endsAt' | 'period'>,
+  period: string,
+): StaffCustomerMission {
+  return { ...mission, period, endsAt: monthEndDate(period) }
+}
+
+function baseCustomerMissionsFor(
+  customerId: number,
+  period: string,
+): StaffCustomerMission[] {
+  const currentMonth = monthKeyInArgentina()
+  if (customerId !== 1) return []
+
+  if (period === currentMonth) {
+    return [
+      customerMission(
+        {
+          id: 101,
+          mission: {
+            id: 1,
+            name: 'Vení 3 veces',
+            description: 'Sumá 3 consumos en el mes y ganá 50 puntos.',
+          },
+          objectiveType: 'CONSUMPTION_COUNT',
+          target: 3,
+          daysOfWeek: null,
+          timeFrom: null,
+          timeTo: null,
+          rewardPoints: 50,
+          progress: 2,
+          status: 'IN_PROGRESS',
+          completedAt: null,
+          claimedAt: null,
+          claimedBy: null,
+        },
+        period,
+      ),
+      customerMission(
+        {
+          id: 102,
+          mission: {
+            id: 2,
+            name: 'Merienda de los domingos',
+            description: null,
+          },
+          objectiveType: 'CONSUMPTION_AMOUNT',
+          target: 20_000,
+          daysOfWeek: [7],
+          timeFrom: '09:00',
+          timeTo: '13:00',
+          rewardPoints: null,
+          progress: 12_000,
+          status: 'IN_PROGRESS',
+          completedAt: null,
+          claimedAt: null,
+          claimedBy: null,
+        },
+        period,
+      ),
+      customerMission(
+        {
+          id: null,
+          mission: {
+            id: 3,
+            name: 'Venite los viernes',
+            description: 'Sumá 2 consumos en el horario indicado.',
+          },
+          objectiveType: 'CONSUMPTION_COUNT',
+          target: 2,
+          daysOfWeek: [5],
+          timeFrom: '12:00',
+          timeTo: '18:00',
+          rewardPoints: 25,
+          progress: 0,
+          status: 'IN_PROGRESS',
+          completedAt: null,
+          claimedAt: null,
+          claimedBy: null,
+        },
+        period,
+      ),
+      customerMission(
+        {
+          id: 104,
+          mission: {
+            id: 4,
+            name: 'Sumá $ 30.000',
+            description: null,
+          },
+          objectiveType: 'CONSUMPTION_AMOUNT',
+          target: 30_000,
+          daysOfWeek: null,
+          timeFrom: null,
+          timeTo: null,
+          rewardPoints: 70,
+          progress: 30_000,
+          status: 'COMPLETED',
+          completedAt: monthTimestamp(period, 12),
+          claimedAt: null,
+          claimedBy: null,
+        },
+        period,
+      ),
+    ]
+  }
+
+  if (period === addMonths(currentMonth, -1)) {
+    return [
+      customerMission(
+        {
+          id: 201,
+          mission: {
+            id: 5,
+            name: 'Vení 4 veces',
+            description: null,
+          },
+          objectiveType: 'CONSUMPTION_COUNT',
+          target: 4,
+          daysOfWeek: null,
+          timeFrom: null,
+          timeTo: null,
+          rewardPoints: 40,
+          progress: 3,
+          status: 'EXPIRED',
+          completedAt: null,
+          claimedAt: null,
+          claimedBy: null,
+        },
+        period,
+      ),
+      customerMission(
+        {
+          id: 202,
+          mission: {
+            id: 6,
+            name: 'Sumá 3 consumos',
+            description: null,
+          },
+          objectiveType: 'CONSUMPTION_COUNT',
+          target: 3,
+          daysOfWeek: null,
+          timeFrom: null,
+          timeTo: null,
+          rewardPoints: 50,
+          progress: 3,
+          status: 'CLAIMED',
+          completedAt: monthTimestamp(period, 20),
+          claimedAt: monthTimestamp(period, 30),
+          claimedBy: 'SYSTEM',
+        },
+        period,
+      ),
+      customerMission(
+        {
+          id: 203,
+          mission: {
+            id: 7,
+            name: 'Acumulá $ 20.000',
+            description: null,
+          },
+          objectiveType: 'CONSUMPTION_AMOUNT',
+          target: 20_000,
+          daysOfWeek: null,
+          timeFrom: null,
+          timeTo: null,
+          rewardPoints: null,
+          progress: 20_000,
+          status: 'COMPLETED',
+          completedAt: monthTimestamp(period, 15),
+          claimedAt: null,
+          claimedBy: null,
+        },
+        period,
+      ),
+    ]
+  }
+
+  return []
+}
+
+// Reclamos hechos en esta sesión del mock (PATCH /customers/me/misiones/:id/reclamar, US-31):
+// id de la asignación → fecha del reclamo. Así el Cliente, la ficha y la Caja ven la misma Reclamada.
+const claimedMissions = new Map<number, string>()
+
+export function customerMissionsFor(
+  customerId: number,
+  period: string,
+): StaffCustomerMission[] {
+  return baseCustomerMissionsFor(customerId, period).map((mission) => {
+    const claimedAt = mission.id === null ? undefined : claimedMissions.get(mission.id)
+    if (!claimedAt || mission.status !== 'COMPLETED') return mission
+    return { ...mission, status: 'CLAIMED', claimedAt, claimedBy: 'CUSTOMER' }
+  })
+}
+
+export function claimCustomerMission(customerMissionId: number, claimedAt: string) {
+  claimedMissions.set(customerMissionId, claimedAt)
+}
+
+export function myCustomerMissionsFor(
+  customerId: number,
+  period: string,
+): MyCustomerMission[] {
+  return customerMissionsFor(customerId, period).map((mission) => ({
+    ...mission,
+    id: mission.id ?? 1000 + mission.mission.id,
+    canClaim: mission.status === 'COMPLETED' && mission.rewardPoints !== null,
+  }))
 }
 
 // ── Consumos del cliente (US-22, lo usa la ficha de CLI-ADM) ────────────────
@@ -325,6 +576,38 @@ const fold = (value: string) =>
 const LEVELS_API: Level[] = ['BRONZE', 'SILVER', 'GOLD']
 
 export const cashierHandlers = [
+  // US-33: ficha del cliente y panel de Caja (contrato §3.3.4).
+  http.get<{ id: string }>(
+    `${API_URL}/customers/:id/misiones`,
+    async ({ request, params }) => {
+      await delay(250)
+      const path = new URL(request.url).pathname
+      const account = accountFromRequest(request)
+      if (!account) {
+        return errorResponse(401, 'Token inválido o vencido.', path, 'UNAUTHENTICATED')
+      }
+      if (account.role === 'CUSTOMER') {
+        return errorResponse(403, 'No tenés permiso para realizar esta acción.', path, 'FORBIDDEN')
+      }
+      if (!/^\d+$/.test(params.id)) {
+        return errorResponse(400, 'Validation failed (numeric string is expected)', path)
+      }
+      const customer = customers.find((item) => item.id === Number(params.id))
+      if (!customer) return errorResponse(404, 'No existe el cliente.', path)
+      if (!customer.active) return HttpResponse.json([])
+
+      const period = customerMissionPeriodFromRequest(request)
+      if (!period) {
+        return errorResponse(
+          400,
+          'Elegí un mes de los últimos 12.',
+          path,
+        )
+      }
+      return HttpResponse.json(customerMissionsFor(customer.id, period))
+    },
+  ),
+
   // US-46: GET /api/customers/:id/puntos (contrato §3.4.1)
   http.get<{ id: string }>(`${API_URL}/customers/:id/puntos`, async ({ request, params }) => {
     await delay(250)
@@ -611,7 +894,7 @@ export const cashierHandlers = [
         url.pathname,
       )
     }
-    return HttpResponse.json(customer)
+    return HttpResponse.json(withPhoto(customer))
   }),
 
   // CLI-ADM: GET /api/customers (contrato §3.8.1). q, level y sort nuevos; cada ítem trae
@@ -689,12 +972,39 @@ export const cashierHandlers = [
     })
   }),
 
+  // CTA-CLI: GET /api/customers/:id/cuenta (contrato S5 §3.11.1). Solo el Administrador.
+  http.get<{ id: string }>(`${API_URL}/customers/:id/cuenta`, async ({ request, params }) => {
+    await delay(250)
+    const path = new URL(request.url).pathname
+    const account = accountFromRequest(request)
+    if (!account) return errorResponse(401, 'Token inválido o vencido.', path, 'UNAUTHENTICATED')
+    if (account.role !== 'ADMIN') {
+      return errorResponse(403, 'No tenés permiso para realizar esta acción.', path, 'FORBIDDEN')
+    }
+    const customer = customers.find((c) => c.id === Number(params.id))
+    if (!customer) return errorResponse(404, 'No existe el cliente.', path)
+    // Un cliente cargado antes de que el alta creara la cuenta, para ver ese caso
+    if (customer.id === CUSTOMER_WITHOUT_ACCOUNT_ID) {
+      return errorResponse(404, 'El cliente no tiene cuenta.', path)
+    }
+    return HttpResponse.json({
+      accountId: 100 + customer.id,
+      email: customer.email,
+      role: 'CUSTOMER',
+      active: customer.active,
+      mustChangePassword: initialPasswords.has(customer.id),
+      firstName: customer.firstName,
+      lastName: customer.lastName,
+      createdAt: customer.createdAt,
+    })
+  }),
+
   // GET /api/customers/:id (lo usa la ficha). Va después de /by-document para no tomarlo como id.
   http.get<{ id: string }>(`${API_URL}/customers/:id`, async ({ request, params }) => {
     await delay(250)
     const access = checkCustomerAccess(request, params.id)
     if (access.error) return access.error
-    return HttpResponse.json(access.customer)
+    return HttpResponse.json(withPhoto(access.customer))
   }),
 
   // CLI-ADM: PATCH /api/customers/:id (contrato §3.8.2). Solo el Administrador (S4 §4, D-02).

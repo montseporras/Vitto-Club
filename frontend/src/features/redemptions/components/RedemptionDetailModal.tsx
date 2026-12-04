@@ -7,6 +7,7 @@ import { Modal } from '@/shared/components/ui/Modal'
 import { isoToDisplayDateTime } from '@/shared/lib/dates'
 import { formatInteger } from '@/shared/lib/numbers'
 import { cn } from '@/shared/lib/utils'
+import { modalStyles } from '@/styles/ui'
 import { expiresInText, isExpiringSoon } from '../lib/format'
 import { resolverName } from '../lib/resolver'
 import { useEscapeKey } from '../lib/use-escape-key'
@@ -81,7 +82,7 @@ export function RedemptionDetailModal({
   const confirmed = redemption.status === 'CONFIRMED'
 
   return (
-    <Modal title={`Canje ${redemption.code}`} onClose={onClose} className="max-w-3xl">
+    <Modal title={`Canje ${redemption.code}`} onClose={onClose} tone="plain">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <RedemptionStatusBadge status={redemption.status} />
         {confirmed && (
@@ -98,7 +99,7 @@ export function RedemptionDetailModal({
 
       <DataList items={detailRows(redemption)} />
 
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
+      <div className={modalStyles.footer}>
         <Button type="button" variant="secondary" onClick={onClose}>
           Cerrar
         </Button>

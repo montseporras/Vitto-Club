@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   REWARD_DEACTIVATED,
@@ -17,7 +17,9 @@ import { buildNewReward, NewRewardInput } from '../domain/new-reward.js';
 import { planRewardEdit, RewardEditInput, RewardFieldChange } from '../domain/reward-edit.js';
 import { AuditService } from '../../audit/application/audit.service.js';
 import type { AuditActor } from '../../audit/domain/audit-entry.js';
-import { rewardUpdatedEntry, type RewardEditSnapshot } from '../../audit/domain/audit-entries.js';
+import { rewardPhotoEntry, rewardUpdatedEntry, type RewardEditSnapshot } from '../../audit/domain/audit-entries.js';
+import { InvalidImageException } from '../../images/application/invalid-image.exception.js';
+import { ImageStorage } from '../../images/domain/port/image-storage.js';
 import { RewardsAvailabilityService, type AvailabilityChange } from './rewards-availability.service.js';
 import { TransactionRunner } from '../domain/port/transaction-runner.js';
 import {
@@ -35,6 +37,8 @@ export const REWARD_NAME_IN_USE = {
 // §3.2.2 y §3.2.4: una dada de baja tampoco existe para el Administrador. Sin code (§5).
 export const REWARD_NOT_FOUND_MESSAGE = 'No existe la recompensa.';
 export const EMPTY_EDIT_MESSAGE = 'Indicá al menos un campo para modificar.';
+// US-34 (S5 §3.5.2)
+export const REWARD_WITHOUT_PHOTO_MESSAGE = 'La recompensa no tiene foto.';
 export const STOCK_BELOW_CONFIRMED_CODE = 'STOCK_BELOW_CONFIRMED';
 
 export const INVALID_REWARD_STATUS_CODE = 'INVALID_REWARD_STATUS';
@@ -90,7 +94,10 @@ export class RewardsService {
     private readonly availability: RewardsAvailabilityService,
     private readonly auditService: AuditService,
     private readonly transactionRunner: TransactionRunner,
+    private readonly imageStorage: ImageStorage,
   ) {}
+
+  private readonly logger = new Logger(RewardsService.name);
 
   // null si no existe
   async findById(id: number): Promise<Reward | null> {
@@ -171,6 +178,58 @@ export class RewardsService {
       const availabilityChange = await this.availability.reevaluarDisponibilidad(reward, hoyArgentina);
       return { reward, confirmedCount, changes: plan.changes, availabilityChange };
     });
+  }
+
+  // US-34 (S5 §3.5.2): sube o reemplaza la foto. Primero se confirma que la recompensa existe (404) y se
+  // valida y sube la imagen (400 INVALID_IMAGE, antes de subir nada); después, en una transacción, se
+  // guarda y se audita "Foto: Actualizada". La imagen anterior se borra DESPUÉS del commit: si falla,
+  // queda en el log y no deshace nada. Si la transacción falla, se borra la imagen recién subida.
+  async uploadPhoto(id: number, file: Buffer | undefined, actor: AuditActor): Promise<string> {
+    if (!(await this.rewardRepository.findNotDeletedById(id))) throw new NotFoundException(REWARD_NOT_FOUND_MESSAGE);
+    if (!file) throw new InvalidImageException();
+    const uploaded = await this.imageStorage.upload(file, { folder: 'vitto-club/rewards', access: 'PUBLIC' });
+    if (uploaded.url === null) throw new Error('A public image must come back with its url');
+    const photo = { publicId: uploaded.publicId, url: uploaded.url };
+
+    let previousPublicId: string | null;
+    try {
+      previousPublicId = await this.transactionRunner.run(async () => {
+        const current = await this.rewardRepository.lockNotDeletedForUpdate(id);
+        if (!current) throw new NotFoundException(REWARD_NOT_FOUND_MESSAGE);
+        await this.rewardRepository.updatePhoto(id, photo);
+        await this.auditService.record(rewardPhotoEntry(actor, current.getName(), 'UPDATED'));
+        return current.getPhotoPublicId();
+      });
+    } catch (error) {
+      await this.discardImage(photo.publicId);
+      throw error;
+    }
+    if (previousPublicId !== null) await this.discardImage(previousPublicId);
+    return photo.url;
+  }
+
+  // US-34 (S5 §3.5.2): quita la foto y audita "Foto: Quitada". 404 si la recompensa no existe o está dada
+  // de baja (su foto no se borra: la siguen mostrando los canjes viejos) y 404 si no tiene foto.
+  async removePhoto(id: number, actor: AuditActor): Promise<void> {
+    const previousPublicId = await this.transactionRunner.run(async () => {
+      const current = await this.rewardRepository.lockNotDeletedForUpdate(id);
+      if (!current) throw new NotFoundException(REWARD_NOT_FOUND_MESSAGE);
+      const publicId = current.getPhotoPublicId();
+      if (publicId === null) throw new NotFoundException(REWARD_WITHOUT_PHOTO_MESSAGE);
+      await this.rewardRepository.updatePhoto(id, null);
+      await this.auditService.record(rewardPhotoEntry(actor, current.getName(), 'REMOVED'));
+      return publicId;
+    });
+    await this.discardImage(previousPublicId);
+  }
+
+  // Borra una imagen de Cloudinary fuera de la transacción: si falla, solo queda en el log (S5 §3.5.1)
+  private async discardImage(publicId: string): Promise<void> {
+    try {
+      await this.imageStorage.delete(publicId, 'PUBLIC');
+    } catch (error) {
+      this.logger.error(`No se pudo borrar la imagen ${publicId} de Cloudinary`, error instanceof Error ? error.stack : String(error));
+    }
   }
 
   // US-36 (§3.2.5): solo desde INACTIVE. Si no está disponible queda DISABLED con su motivo, y no

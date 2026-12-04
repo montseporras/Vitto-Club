@@ -1,3 +1,4 @@
+import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { useState } from 'react'
 import { Alert } from '@/shared/components/ui/Alert'
 import { Badge } from '@/shared/components/ui/Badge'
@@ -32,6 +33,10 @@ const customerMovementText = (movement: CustomerPointsMovement) => {
       return `Se vencieron ${amount} pts`
     case 'REDEMPTION':
       return `Canjeaste ${movement.description.replace(/^Canje:\s*/, '')}`
+    case 'MISSION_REWARD':
+      return `Ganaste ${amount} pts por la misión ${movement.description.replace(/^Recompensa de misión:\s*/, '')}`
+    case 'BIRTHDAY_BONUS':
+      return `Te regalamos ${amount} pts por tu cumpleaños`
   }
 }
 
@@ -66,9 +71,11 @@ export function PointsHistory() {
       )}
 
       {data && !result.isError && data.items.length === 0 && (
-        <StatusText className="rounded-xl border border-dashed p-6 text-center">
-          Todavía no tenés movimientos.
-        </StatusText>
+        <EmptyState
+          icon={ICONS.coins}
+          title="Tu alcancía está esperando"
+          description="Cada consumo en La Vitto te suma puntos. Mostrá tu documento en la caja y empezá a juntar."
+        />
       )}
 
       {data && !result.isError && data.items.length > 0 && (

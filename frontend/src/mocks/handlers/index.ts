@@ -6,6 +6,9 @@ import { cashierHandlers } from './cashier.handlers'
 import { consumptionsHandlers } from './consumptions.handlers'
 import { employeesHandlers } from './employees.handlers'
 import { myAccountHandlers } from './my-account.handlers'
+import { missionsHandlers } from './missions.handlers'
+import { notificationsHandlers } from './notifications.handlers'
+import { promotionsHandlers } from './promotions.handlers'
 import { pointsHandlers } from './points.handlers'
 import {
   confirmRedemptionHandlers,
@@ -15,6 +18,7 @@ import {
 } from './redemptions.handlers'
 import { rewardsHandlers } from './rewards.handlers'
 import { pointsMovementsHandlers } from './points-movements.handlers'
+import { statisticsHandlers } from './statistics.handlers'
 
 export const handlers = [
   ...authHandlers,
@@ -36,4 +40,12 @@ export const handlers = [
   ...cashierHandlers,
   ...employeesHandlers,
   ...pointsHandlers,
+  // US-51 a US-54: estadísticas del Administrador
+  ...statisticsHandlers,
+  // US-28: misiones del Administrador
+  ...missionsHandlers,
+  // US-14: mensajes automáticos e historial de notificaciones
+  ...notificationsHandlers,
+  // US-15: envío de promociones (ahora o programadas)
+  ...promotionsHandlers,
 ]

@@ -1,4 +1,5 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger, PayloadTooLargeException } from '@nestjs/common';
+import { InvalidImageException } from '../../../images/application/invalid-image.exception.js';
 import { Request, Response } from 'express';
 import { DomainError } from '../../domain/errors/domain.error.js';
 
@@ -28,7 +29,9 @@ function hasErrorCode(exception: unknown, code: string): boolean {
 export class CustomerExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(CustomerExceptionFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(raised: unknown, host: ArgumentsHost) {
+    // FOTO-PERFIL: una foto que pasa el límite de multer llega como 413; el contrato (S5 §3.5.1) pide 400
+    const exception = raised instanceof PayloadTooLargeException ? new InvalidImageException() : raised;
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();

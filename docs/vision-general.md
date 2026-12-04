@@ -43,7 +43,7 @@ Arquitectura: [arquitectura](./architecture/arquitectura.md) y
 
 ## Qué está construido
 
-Estado de `develop` al 09/11/2026 (fin del Sprint 4). Para el detalle y lo que falta, ver
+Estado de `develop` al 03/12/2026 (Sprint 5). Para el detalle y lo que falta, ver
 [estado actual](./seguimiento/estado-actual.md).
 
 Desde el Sprint 3, la referencia de cada funcionalidad es el **contrato de API** del sprint
@@ -62,9 +62,13 @@ Desde el Sprint 3, la referencia de cada funcionalidad es el **contrato de API**
 | Auditoría | 3 | Contrato S3 §3.9 |
 | Vista del Cliente: inicio, historial, perfil, contraseñas | 3 | Contrato S3 §3.10 y §3.11 |
 | Recompensas y canjes | 4 | `docs/sprint-4/API_CONTRACT_SPRINT_4.md` |
+| Misiones mensuales | 5 | `docs/sprint-5/API_CONTRACT_SPRINT_5.md` |
+| Notificaciones por correo y promociones | 5 | Contrato S5 |
+| Estadísticas y reporte PDF | 5 | Contrato S5 |
+| Fotos (recompensa y perfil), beneficios de los niveles y cuenta del cliente | 5 | Contrato S5 |
+| Integración continua (GitHub Actions) | 5 | [README](../README.md) |
 
-Las reglas de negocio, sin HTTP, están resumidas en [dominio](./domain/). Las carpetas del frontend
-`missions`, `notifications` y `statistics` están vacías: son del Sprint 5.
+Las reglas de negocio, sin HTTP, están resumidas en [dominio](./domain/).
 
 ## Por dónde empezar
 

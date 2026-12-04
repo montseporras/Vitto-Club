@@ -1,4 +1,22 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, UseFilters } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { MAX_IMAGE_BYTES } from '../../images/domain/image-validation.js';
 import { AuditService } from '../../audit/application/audit.service.js';
 import { actorOf } from '../../audit/domain/audit-entry.js';
 import {
@@ -45,7 +63,7 @@ export class RewardsController {
   async list(@Query() query: ListRewardsQueryDto) {
     const now = new Date();
     const result = await this.rewardsService.list(
-      { q: query.q, status: query.status, page: query.page, limit: query.limit },
+      { q: query.q, status: query.status, order: query.order, page: query.page, limit: query.limit },
       now,
     );
     const today = toArgentinaDateString(now);
@@ -119,6 +137,27 @@ export class RewardsController {
       reward: RewardResponseDto.fromDomain(result.reward, result.confirmedCount, toArgentinaDateString(now)),
       availabilityChange: result.availabilityChange,
     };
+  }
+
+  // PUT /api/recompensas/:id/foto -> CA-34.9, CA-34.11, CA-34.14 y CA-34.15. multipart/form-data, campo
+  // `photo` (S5 §3.5.1). El límite de multer es 1 byte más que el máximo para que 2 MB exactos pasen y
+  // lo que se pase lo frene el filtro con el mismo INVALID_IMAGE; el tipo se valida por contenido.
+  @Put(':id/foto')
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: MAX_IMAGE_BYTES + 1 } }))
+  async uploadPhoto(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    const photoUrl = await this.rewardsService.uploadPhoto(id, file?.buffer, actorOf(user));
+    return { photoUrl };
+  }
+
+  // DELETE /api/recompensas/:id/foto -> CA-34.10, CA-34.14 y CA-34.15. 204 sin cuerpo.
+  @Delete(':id/foto')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removePhoto(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: CurrentUserData): Promise<void> {
+    await this.rewardsService.removePhoto(id, actorOf(user));
   }
 
   // PATCH /api/recompensas/:id/activar -> CA-36.4 a CA-36.6. Sin body. El cambio y REWARD_ACTIVATED

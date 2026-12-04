@@ -165,9 +165,16 @@ Se renombraron los modelos de dominio y sus campos, de español a inglés:
   lo extenso del cambio de nombres — los datos que había eran solo del seed
   de prueba, sin impacto).
 
-## Pendiente
+## Integración continua
 
-- No hay CI configurado (no hay `.github/workflows` ni equivalente).
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) corre en cada Pull Request a `develop` y `main`:
+
+| Capa | Pasos |
+|---|---|
+| Backend | `npm ci`, `npm run lint`, `npm test` y `npm run build` |
+| Frontend | `npm ci`, `npm run lint` y `npm run build` |
+
+**Los tests e2e no corren en el CI** porque necesitan PostgreSQL: antes de pedir el merge hay que correrlos en local con `npm run test:e2e` desde `backend/` (ver [`docs/testing/estrategia.md`](docs/testing/estrategia.md)). El CI no usa secretos.
 
 ## Cómo levantar el proyecto (para un nuevo integrante del equipo)
 

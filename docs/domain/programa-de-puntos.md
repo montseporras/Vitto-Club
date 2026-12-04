@@ -16,6 +16,7 @@ Actualizado el 09/11/2026 con el código de `develop`. Ante una diferencia, mand
 | Vigencia de puntos | `pointsExpirationMonths` | Entero de 1 a 120. Omitido, `null` o vacío → **12 meses (RF-010)**. Se mide desde que los puntos se acreditan |
 | Bonificación de primer consumo | `bonusType`, `bonusValue` | `PERCENTAGE`: 1 a 100, hasta 2 decimales. `FIXED_AMOUNT`: entero de 1 a 10.000 puntos |
 | Niveles (US-27) | `silverMinPoints`, `goldMinPoints` | Bronce desde 0 (fijo). Plata > 0 y Oro > Plata. Por defecto 300 y 800 |
+| Beneficios de los niveles (NIV-BEN, S5-2) | `bronzeBenefit`, `silverBenefit`, `goldBenefit` | Texto opcional de hasta 255 caracteres por nivel (se recortan los espacios de los bordes; vacío = `null`). **Informativo: no cambia los puntos** (S5-26) |
 
 Los límites 1.000.000 / 10.000 / 120 son las correcciones del Sprint 3 (`VERIFICACION_SPRINTS_1_2.md` §11).
 
@@ -40,7 +41,9 @@ configuración no guarda `updatedBy`: el actor queda en la auditoría.
 - El consumo guarda un **snapshot** de la configuración usada. Nunca se edita: si está mal, se anula y se
   registra de nuevo.
 - La vista previa (`GET /consumos/preview`) la calcula el backend. La pantalla no hace cuentas.
-- Un consumo que da 0 puntos (monto menor que la base) hoy inserta un movimiento por 0 (D-07, abierta).
+- Un consumo que da 0 puntos (monto menor que la base, y sin bonificación) se **registra igual**, pero **no
+  deja movimiento** de puntos: el contrato pide `points <> 0` en los movimientos. Anularlo tampoco deja
+  movimiento (D-07, opción a, decisión tomada a pedido de Montse el 12/11; falta llevarla al contrato).
 
 **Anulación (US-22):**
 
@@ -63,6 +66,9 @@ configuración no guarda `updatedBy`: el actor queda en la auditoría.
 - **Nivel:** se calcula con `lifetimePoints` (consumos con bonificación − anulaciones) y los umbrales
   vigentes. No se guarda por cliente. Los ajustes, vencimientos y canjes **no** lo bajan.
   `progressPercent` se redondea y `nextMinPoints` es `null` en Oro (S3-03, S3-04).
+- **Beneficio del nivel (NIV-BEN):** `level` de `…/puntos` suma `benefit` (el del nivel actual) y `nextBenefit`
+  (el del siguiente; `null` en Oro). Salen de la versión vigente de la configuración y no intervienen en
+  ningún cálculo de puntos.
 
 **Ajuste de puntos (US-24, solo Administrador):** sumar o restar con motivo. "Restar" **nunca** deja el saldo negativo: `409 INSUFFICIENT_BALANCE`
 (decisión #1). No cambia el nivel.
@@ -72,9 +78,20 @@ configuración no guarda `updatedBy`: el actor queda en la auditoría.
 El lote vence **entero** (`remaining = 0`, S3-07), se registra un movimiento `EXPIRATION` a nombre de
 "Sistema" y se audita `POINTS_EXPIRED`. No toca `lifetimePoints`.
 
-**Movimientos:** son solo inserción, con signo y saldo resultante. Tipos: `CONSUMPTION_CREDIT`,
-`VOID_REVERSAL`, `MANUAL_ADJUSTMENT`, `EXPIRATION` y `REDEMPTION` (con `redemptionCode`, "Canje:
-{recompensa}"). No existe ningún tipo de reintegro.
+**Puntos de regalo (Sprint 5, BASE-5):** `PointsService.acreditarBonificacion` acredita `MISSION_REWARD`
+(recompensa de una misión) y `BIRTHDAY_BONUS` (regalo de cumpleaños). Funciona como una acreditación: cancela
+primero la deuda y, con lo que sobra, crea un lote con la vigencia vigente (sin consumo). Siempre lo hace el
+**Sistema** (el Cliente que reclama una misión nunca es actor). A diferencia de un consumo, **no suma a
+`lifetimePoints`**: el nivel sale solo de los consumos (S5-9), aunque el regalo cruce un umbral. Un
+`MISSION_REWARD` lleva siempre su asignación (`customer_mission_id`) y una misión se cobra una sola vez.
+Lo usan el reclamo de una
+misión (US-31), el proceso de fin de mes (US-32) y el regalo de cumpleaños (US-48).
+
+**Movimientos:** son solo inserción, con signo y saldo resultante (la base rechaza `UPDATE`, `DELETE` y
+`TRUNCATE`, y un movimiento de 0 puntos). Tipos: `CONSUMPTION_CREDIT`, `VOID_REVERSAL`, `MANUAL_ADJUSTMENT`,
+`EXPIRATION` y `REDEMPTION` (con `redemptionCode`, "Canje: {recompensa}"), y, desde el Sprint 5,
+`MISSION_REWARD` y `BIRTHDAY_BONUS`. No existe ningún tipo de reintegro. La descripción del movimiento de
+misión es "Recompensa de misión: {misión}" y la de cumpleaños, "Regalo de cumpleaños".
 
 ## 4. Recompensas (módulo `rewards`)
 
@@ -87,7 +104,7 @@ El lote vence **entero** (`remaining = 0`, S3-07), se registra un movimiento `EX
 
 - **Campos** (S4-12): nombre (1 a 80, único entre las no dadas de baja, sin distinguir mayúsculas),
   descripción (hasta 255), puntos (1 a 1.000.000), stock (vacío = sin límite; 1 a 100.000) y vencimiento
-  (vacío = no vence). **Foto: Sprint 5**; hoy todas usan la imagen genérica (S4-17).
+  (vacío = no vence). Foto opcional (US-34, Sprint 5); sin foto, la imagen genérica.
 - **Disponible** = `ACTIVE`, stock `null` o mayor que 0, y vencimiento `null` o mayor o igual que hoy en
   Argentina. Se calcula con la fecha, no solo con el estado: una vencida que el proceso todavía no marcó
   ya no se puede canjear (`estaDisponible`, `rewards/domain/reward-availability.ts`).

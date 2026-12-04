@@ -14,7 +14,7 @@ endpoints existen, qué se puede enviar, qué devuelve la API y qué reglas hay 
 > |---|---|
 > | Ya **no existe** `PATCH /customers/:id/activate` (no hay reactivación de clientes) | Contrato S3 §1 y §7 #5 |
 > | `GET /customers`: `q`, `level`, `sort` y los campos `balance`, `lifetimePoints` y `level` en cada ítem | Contrato S3 §3.8.1 |
-> | `PATCH /customers/:id`: `reason` obligatorio para el Administrador; `409 CUSTOMER_INACTIVE`; `403 FORBIDDEN_FIELD` para el documento | Contrato S3 §3.8.2; decisión D-03 (25/10): nadie edita el documento. El backend lo cumple desde el 09/11: `UpdateCustomerDto` ya no acepta el documento |
+> | `PATCH /customers/:id`: `reason` obligatorio para el Administrador; `409 CUSTOMER_INACTIVE`; el documento no se edita (sin `FORBIDDEN_FIELD`: se borró el 14/11) | Contrato S3 §3.8.2; decisión D-03 (25/10): nadie edita el documento. El backend lo cumple desde el 09/11: `UpdateCustomerDto` ya no acepta el documento |
 > | `POST /customers` crea también la cuenta del cliente (contraseña inicial = documento) | Contrato S3 §3.11.3 |
 > | La baja devuelve el saldo perdido a la auditoría y **rechaza los canjes Confirmados** del cliente | Contrato S3 §3.8.3 y S4 §3.13.1 |
 > | `PATCH /customers/:id` y `…/deactivate`: **solo el Administrador** (D-02, 25/10) | Contrato S4 §4. Cumplido en el backend desde el 09/11 |
@@ -30,7 +30,7 @@ endpoints existen, qué se puede enviar, qué devuelve la API y qué reglas hay 
 |---|---|
 | **URL base** | `http://localhost:3000/api` (el puerto sale de `PORT` en `backend/.env`) |
 | **Formato** | JSON. En `POST` y `PATCH` enviar `Content-Type: application/json` |
-| **CORS** | Solo acepta el origen `http://localhost:5173` (Vite), con credenciales |
+| **CORS** | Acepta los orígenes de la variable `CORS_ORIGIN` (separados por coma); sin la variable, solo `http://localhost:5173` (Vite). Con credenciales |
 | **Autenticación** | **Obligatoria**: `Authorization: Bearer <accessToken>`. Pueden usar este módulo el **Administrador** y el **Cajero**; el Cliente recibe 403. Sin token, 401. Ver `docs/funcionalidades/autenticacion.md` |
 
 **Todas las rutas de este documento cuelgan de `/api`.** Ejemplo: `GET http://localhost:3000/api/customers`.
@@ -359,6 +359,6 @@ export function fieldErrors(e: ApiError): Record<string, string> {
 - El alta, la edición y la baja se auditan (`CUSTOMER_CREATED`, `CUSTOMER_UPDATED`,
   `CUSTOMER_DEACTIVATED`; contrato S3 §3.9.3).
 - **Sin borrado físico:** solo baja lógica.
-- **CORS** solo permite `http://localhost:5173`. Para otro origen (por ejemplo, un deploy) hay que cambiarlo en el backend.
+- **CORS** permite los orígenes de `CORS_ORIGIN` (por defecto, solo `http://localhost:5173`). Para un deploy, se agrega el origen del frontend en esa variable, sin tocar el código.
 - **Sin documentación interactiva** (Swagger): este documento es la referencia.
 - El `limit` máximo del listado es 100.

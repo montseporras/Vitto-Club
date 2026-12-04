@@ -9,6 +9,7 @@ import type { RewardStatusState } from '../domain/reward-status-change.js';
 import {
   RewardListFilters,
   RewardListResult,
+  RewardPhoto,
   RewardRepository,
 } from '../domain/port/reward.repository.js';
 
@@ -52,6 +53,8 @@ export function toDomain(record: PrismaRewardRecord): Reward {
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     deletedAt: record.deletedAt,
+    photoPublicId: record.photoPublicId,
+    photoUrl: record.photoUrl,
   });
 }
 
@@ -113,6 +116,14 @@ export class RewardsPrismaRepository implements RewardRepository {
     return toDomain(record);
   }
 
+  async updatePhoto(id: number, photo: RewardPhoto | null): Promise<Reward> {
+    const record = await this.prisma.reward.update({
+      where: { id },
+      data: { photoPublicId: photo?.publicId ?? null, photoUrl: photo?.url ?? null },
+    });
+    return toDomain(record);
+  }
+
   async create(reward: NewReward): Promise<Reward> {
     const record = await this.prisma.reward.create({
       data: {
@@ -163,7 +174,10 @@ export class RewardsPrismaRepository implements RewardRepository {
     const [records, total] = await Promise.all([
       this.prisma.reward.findMany({
         where,
-        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        orderBy:
+          filters.order === 'OLDEST'
+            ? [{ createdAt: 'asc' }, { id: 'asc' }]
+            : [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (filters.page - 1) * filters.limit,
         take: filters.limit,
       }),

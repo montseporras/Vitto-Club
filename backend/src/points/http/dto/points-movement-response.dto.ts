@@ -13,6 +13,7 @@ export type StaffPointsMovementDto = {
   balanceAfter: number;
   description: string;
   consumptionCode: string | null;
+  redemptionCode: string | null;
   reason: string | null;
   lot: Lot | null;
   performedBy: PointsMovementView['performedBy'];
@@ -32,6 +33,7 @@ function toCustomerDto(view: PointsMovementView): CustomerPointsMovementDto {
     balanceAfter: view.balanceAfter,
     description: view.description,
     consumptionCode: view.consumptionCode,
+    redemptionCode: view.redemptionCode,
     reason: view.reason,
     lot: view.lot
       ? {

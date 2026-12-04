@@ -5,6 +5,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { deletePointsMovements } from './delete-points-movements.js';
 
 const ADMIN = { email: 'admin@test.com', password: 'clave-del-admin' };
 const CASHIER = { email: 'cajero@test.com', password: 'clave-del-cajero' };
@@ -57,7 +58,7 @@ describe('Autorregistro de clientes (e2e)', () => {
   const cleanDatabase = async () => {
     // Las suites de consumos, puntos y canjes dejan filas que apuntan a cuentas, clientes y a la
     // configuración (onDelete Restrict): se borran antes, en el orden de las claves foráneas
-    await prisma.pointsMovement.deleteMany();
+    await deletePointsMovements(prisma);
     await prisma.redemption.deleteMany();
     await prisma.reward.deleteMany();
     await prisma.pointsLot.deleteMany();
@@ -229,10 +230,8 @@ describe('Autorregistro de clientes (e2e)', () => {
     });
 
     // Decisión del PO (2026-10-08): un cliente dado de baja puede volver a registrarse como un
-    // cliente nuevo. En customers ya funciona (DNI y email únicos solo entre activos), pero la
-    // cuenta vieja todavía ocupa el email en accounts (accounts.email es único entre TODAS las
-    // cuentas). Se habilita cuando llegue el cambio de accounts que está haciendo Maga.
-    it.skip('dado de baja, puede volver a registrarse con el mismo DNI y email (pendiente: accounts.email)', async () => {
+    // cliente nuevo (DNI y email únicos solo entre activos, en customers y en accounts).
+    it('dado de baja, puede volver a registrarse con el mismo DNI y email', async () => {
       const first = await register(LUCIA).expect(201);
       const admin = await tokenOf(ADMIN);
       await request(app.getHttpServer())

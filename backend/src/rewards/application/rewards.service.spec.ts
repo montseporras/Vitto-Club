@@ -7,6 +7,8 @@ import { RewardRepository } from '../domain/port/reward.repository.js';
 import { TransactionRunner } from '../domain/port/transaction-runner.js';
 import { RewardsAvailabilityService } from './rewards-availability.service.js';
 import { AuditService } from '../../audit/application/audit.service.js';
+import { InvalidImageException } from '../../images/application/invalid-image.exception.js';
+import { ImageStorage } from '../../images/domain/port/image-storage.js';
 
 const ADMIN = { type: 'EMPLOYEE' as const, accountId: 1 };
 
@@ -53,6 +55,7 @@ describe('RewardsService', () => {
     update: jest.Mock;
     updateStatus: jest.Mock;
     markDeleted: jest.Mock;
+    updatePhoto: jest.Mock;
     existsNotDeletedWithName: jest.Mock;
     create: jest.Mock;
     list: jest.Mock;
@@ -61,6 +64,8 @@ describe('RewardsService', () => {
   let emitAsync: jest.Mock;
   let reevaluarDisponibilidad: jest.Mock;
   let record: jest.Mock;
+  let upload: jest.Mock;
+  let deleteImage: jest.Mock;
 
   beforeEach(() => {
     repository = {
@@ -71,6 +76,7 @@ describe('RewardsService', () => {
       update: jest.fn().mockImplementation(async () => saved),
       updateStatus: jest.fn().mockImplementation(async () => saved),
       markDeleted: jest.fn().mockImplementation(async () => saved),
+      updatePhoto: jest.fn().mockImplementation(async () => saved),
       existsNotDeletedWithName: jest.fn().mockResolvedValue(false),
       create: jest.fn().mockResolvedValue(saved),
       list: jest.fn().mockResolvedValue({ items: [], total: 0 }),
@@ -78,12 +84,15 @@ describe('RewardsService', () => {
     emitAsync = jest.fn().mockResolvedValue([]);
     reevaluarDisponibilidad = jest.fn().mockResolvedValue(null);
     record = jest.fn().mockResolvedValue(undefined);
+    upload = jest.fn().mockResolvedValue({ publicId: 'vitto-club/rewards/nueva', url: 'https://img.test/nueva.jpg' });
+    deleteImage = jest.fn().mockResolvedValue(undefined);
     service = new RewardsService(
       repository as unknown as RewardRepository,
       { emitAsync } as unknown as EventEmitter2,
       { reevaluarDisponibilidad } as unknown as RewardsAvailabilityService,
       { record } as unknown as AuditService,
       { run: <T>(fn: () => Promise<T>) => fn() } as TransactionRunner,
+      { upload, delete: deleteImage } as unknown as ImageStorage,
     );
   });
 
@@ -363,8 +372,137 @@ describe('RewardsService', () => {
     });
   });
 
+  // US-34 (S5 §3.5.2): la foto de la recompensa
+  describe('foto (US-34)', () => {
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const withPhoto = Reward.reconstruct({
+      ...propsOf(saved),
+      photoPublicId: 'vitto-club/rewards/vieja',
+      photoUrl: 'https://img.test/vieja.jpg',
+    });
+
+    describe('uploadPhoto', () => {
+      it('CA-34.9: sube a vitto-club/rewards con entrega pública, guarda, audita "Foto: Actualizada" y devuelve la URL', async () => {
+        const photoUrl = await service.uploadPhoto(1, PNG, ADMIN);
+
+        expect(upload).toHaveBeenCalledWith(PNG, { folder: 'vitto-club/rewards', access: 'PUBLIC' });
+        expect(repository.updatePhoto).toHaveBeenCalledWith(1, {
+          publicId: 'vitto-club/rewards/nueva',
+          url: 'https://img.test/nueva.jpg',
+        });
+        expect(record).toHaveBeenCalledWith({
+          actor: ADMIN,
+          module: 'REWARDS',
+          action: 'REWARD_UPDATED',
+          description: 'Editó la recompensa "Café + medialuna"',
+          details: [{ label: 'Foto', value: 'Actualizada' }],
+        });
+        expect(photoUrl).toBe('https://img.test/nueva.jpg');
+        // Era la primera foto: no hay nada que borrar
+        expect(deleteImage).not.toHaveBeenCalled();
+      });
+
+      it('al reemplazar, borra la imagen anterior DESPUÉS de guardar', async () => {
+        repository.lockNotDeletedForUpdate.mockResolvedValue(withPhoto);
+
+        await service.uploadPhoto(1, PNG, ADMIN);
+
+        expect(deleteImage).toHaveBeenCalledWith('vitto-club/rewards/vieja', 'PUBLIC');
+        expect(repository.updatePhoto.mock.invocationCallOrder[0]).toBeLessThan(deleteImage.mock.invocationCallOrder[0]);
+      });
+
+      it('si el borrado de la anterior falla, no deshace nada: responde igual', async () => {
+        repository.lockNotDeletedForUpdate.mockResolvedValue(withPhoto);
+        deleteImage.mockRejectedValue(new Error('cloudinary down'));
+
+        await expect(service.uploadPhoto(1, PNG, ADMIN)).resolves.toBe('https://img.test/nueva.jpg');
+      });
+
+      it('CA-34.15: inexistente o dada de baja → 404 y no sube nada', async () => {
+        repository.findNotDeletedById.mockResolvedValue(null);
+
+        await expect(service.uploadPhoto(1, PNG, ADMIN)).rejects.toThrow(new NotFoundException('No existe la recompensa.'));
+        expect(upload).not.toHaveBeenCalled();
+      });
+
+      it('CA-34.11: sin archivo → INVALID_IMAGE, sin subir', async () => {
+        await expect(service.uploadPhoto(1, undefined, ADMIN)).rejects.toBeInstanceOf(InvalidImageException);
+        expect(upload).not.toHaveBeenCalled();
+      });
+
+      it('CA-34.11: si el puerto rechaza la imagen (INVALID_IMAGE), no guarda ni audita', async () => {
+        upload.mockRejectedValue(new InvalidImageException());
+
+        await expect(service.uploadPhoto(1, PNG, ADMIN)).rejects.toBeInstanceOf(InvalidImageException);
+        expect(repository.updatePhoto).not.toHaveBeenCalled();
+        expect(record).not.toHaveBeenCalled();
+      });
+
+      it('si la transacción falla (la auditoría), borra la imagen recién subida y el error sube', async () => {
+        record.mockRejectedValue(new Error('audit failed'));
+
+        await expect(service.uploadPhoto(1, PNG, ADMIN)).rejects.toThrow('audit failed');
+        expect(deleteImage).toHaveBeenCalledWith('vitto-club/rewards/nueva', 'PUBLIC');
+      });
+
+      it('si se dio de baja entre la lectura y el bloqueo → 404 y borra la imagen recién subida', async () => {
+        repository.lockNotDeletedForUpdate.mockResolvedValue(null);
+
+        await expect(service.uploadPhoto(1, PNG, ADMIN)).rejects.toThrow(new NotFoundException('No existe la recompensa.'));
+        expect(deleteImage).toHaveBeenCalledWith('vitto-club/rewards/nueva', 'PUBLIC');
+      });
+    });
+
+    describe('removePhoto', () => {
+      it('CA-34.10: quita la foto, audita "Foto: Quitada" y borra la imagen después de guardar', async () => {
+        repository.lockNotDeletedForUpdate.mockResolvedValue(withPhoto);
+
+        await service.removePhoto(1, ADMIN);
+
+        expect(repository.updatePhoto).toHaveBeenCalledWith(1, null);
+        expect(record).toHaveBeenCalledWith({
+          actor: ADMIN,
+          module: 'REWARDS',
+          action: 'REWARD_UPDATED',
+          description: 'Editó la recompensa "Café + medialuna"',
+          details: [{ label: 'Foto', value: 'Quitada' }],
+        });
+        expect(deleteImage).toHaveBeenCalledWith('vitto-club/rewards/vieja', 'PUBLIC');
+        expect(repository.updatePhoto.mock.invocationCallOrder[0]).toBeLessThan(deleteImage.mock.invocationCallOrder[0]);
+      });
+
+      it('CA-34.10: sin foto → 404 "La recompensa no tiene foto."', async () => {
+        await expect(service.removePhoto(1, ADMIN)).rejects.toThrow(new NotFoundException('La recompensa no tiene foto.'));
+        expect(repository.updatePhoto).not.toHaveBeenCalled();
+        expect(record).not.toHaveBeenCalled();
+      });
+
+      it('CA-34.15: inexistente o dada de baja → 404 "No existe la recompensa." y no borra nada', async () => {
+        repository.lockNotDeletedForUpdate.mockResolvedValue(null);
+
+        await expect(service.removePhoto(1, ADMIN)).rejects.toThrow(new NotFoundException('No existe la recompensa.'));
+        expect(deleteImage).not.toHaveBeenCalled();
+      });
+
+      it('si el borrado de la imagen falla, no deshace nada', async () => {
+        repository.lockNotDeletedForUpdate.mockResolvedValue(withPhoto);
+        deleteImage.mockRejectedValue(new Error('cloudinary down'));
+
+        await expect(service.removePhoto(1, ADMIN)).resolves.toBeUndefined();
+      });
+
+      it('si la auditoría falla, no borra la imagen (la foto sigue)', async () => {
+        repository.lockNotDeletedForUpdate.mockResolvedValue(withPhoto);
+        record.mockRejectedValue(new Error('audit failed'));
+
+        await expect(service.removePhoto(1, ADMIN)).rejects.toThrow('audit failed');
+        expect(deleteImage).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   it('list pasa los filtros y la hora al repositorio', async () => {
-    const filters = { q: 'cafe', status: 'ACTIVE' as const, page: 2, limit: 10 };
+    const filters = { q: 'cafe', status: 'ACTIVE' as const, order: 'RECENT' as const, page: 2, limit: 10 };
 
     await service.list(filters, NOW);
 

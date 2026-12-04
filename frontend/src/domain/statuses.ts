@@ -15,6 +15,8 @@ export const POINTS_MOVEMENT_TYPES = {
   MANUAL_ADJUSTMENT: 'Ajuste manual',
   EXPIRATION: 'Vencimiento',
   REDEMPTION: 'Canje',
+  MISSION_REWARD: 'Recompensa de misión',
+  BIRTHDAY_BONUS: 'Regalo de cumpleaños',
 } as const
 
 export type PointsMovementType = keyof typeof POINTS_MOVEMENT_TYPES

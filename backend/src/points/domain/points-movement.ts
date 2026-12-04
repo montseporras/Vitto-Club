@@ -3,13 +3,16 @@ import type { PointsLotStatus } from './points-lot.js';
 
 export type { PointsLotStatus };
 
-// §2.2 PointsMovementType y PointsLotStatus. REDEMPTION ya existe para el filtro (Sprint 4).
+// §2.2 PointsMovementType y PointsLotStatus. REDEMPTION ya existe para el filtro (Sprint 4);
+// MISSION_REWARD y BIRTHDAY_BONUS son del Sprint 5 (contrato S5 §2.7, BASE-5).
 export const POINTS_MOVEMENT_TYPES = [
   'CONSUMPTION_CREDIT',
   'VOID_REVERSAL',
   'MANUAL_ADJUSTMENT',
   'EXPIRATION',
   'REDEMPTION',
+  'MISSION_REWARD',
+  'BIRTHDAY_BONUS',
 ] as const;
 export type PointsMovementType = (typeof POINTS_MOVEMENT_TYPES)[number];
 
@@ -31,8 +34,10 @@ export type PointsMovementRecord = {
   consumptionId: number | null;
   reason: string | null;
   lot: { id: number; accreditedAt: Date; expiresAt: Date; status: PointsLotStatus } | null;
-  // Solo REDEMPTION: snapshot del nombre de la recompensa guardado en el canje
-  redemption: { rewardName: string } | null;
+  // Solo REDEMPTION: snapshot del nombre de la recompensa y código del canje
+  redemption: { rewardName: string; code: string } | null;
+  // Solo MISSION_REWARD: nombre de la misión de la asignación reclamada
+  mission: { name: string } | null;
   // null = Sistema (procesos automáticos)
   performedByAccountId: number | null;
   performedByName: string;
@@ -48,6 +53,8 @@ export type PointsMovementView = {
   balanceAfter: number;
   description: string;
   consumptionCode: string | null;
+  // Solo REDEMPTION: el código del canje (contrato S4 §3.13.2)
+  redemptionCode: string | null;
   reason: string | null;
   // expiresAt en YYYY-MM-DD, hora de Argentina (decisión de Jazmín: igual que nextExpirations)
   lot: { id: number; accreditedAt: Date; expiresAt: string; status: PointsLotStatus } | null;
@@ -71,9 +78,9 @@ function toArgentinaDisplayDate(date: Date): string {
 }
 
 // Lo único que necesita describeMovement: así también lo usa la respuesta del ajuste (US-24).
-// `redemption` es opcional porque solo lo necesita REDEMPTION.
+// `redemption` y `mission` son opcionales: solo los necesitan REDEMPTION y MISSION_REWARD.
 type DescribableMovement = Pick<PointsMovementRecord, 'id' | 'type' | 'consumptionId' | 'reason' | 'lot'> &
-  Partial<Pick<PointsMovementRecord, 'redemption'>>;
+  Partial<Pick<PointsMovementRecord, 'mission'>> & { redemption?: { rewardName: string } | null };
 
 function requireConsumptionId(record: DescribableMovement): number {
   if (record.consumptionId === null) {
@@ -104,6 +111,16 @@ export function describeMovement(record: DescribableMovement): string {
         throw new Error(`Points movement ${record.id} of type REDEMPTION has no redemption`);
       }
       return `Canje: ${record.redemption.rewardName}`;
+    case 'MISSION_REWARD':
+      // Contrato S5 §2.7. El nombre se lee con un join desde la asignación (customer_missions)
+      if (!record.mission) {
+        throw new Error(`Points movement ${record.id} of type MISSION_REWARD has no mission`);
+      }
+      return `Recompensa de misión: ${record.mission.name}`;
+    case 'BIRTHDAY_BONUS':
+      // Contrato S5 §2.7 (vista del personal). La del Cliente ("Te regalamos {n} pts por tu cumpleaños")
+      // la arma US-48.
+      return 'Regalo de cumpleaños';
   }
 }
 
@@ -135,6 +152,7 @@ export function toMovementView(record: PointsMovementRecord): PointsMovementView
       TYPES_WITH_CONSUMPTION.includes(record.type) && record.consumptionId !== null
         ? formatConsumptionCode(record.consumptionId)
         : null,
+    redemptionCode: record.type === 'REDEMPTION' ? (record.redemption?.code ?? null) : null,
     reason: record.type === 'MANUAL_ADJUSTMENT' ? record.reason : null,
     lot: lot
       ? {

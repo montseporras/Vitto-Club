@@ -1,4 +1,4 @@
-# Decisiones de implementación (Sprints 3 y 4)
+# Decisiones de implementación (Sprints 3, 4 y 5)
 
 > **Para qué es este archivo.** Junta en un solo lugar las decisiones, aclaraciones y huecos que cada
 > persona dejó anotados al programar su historia. Sale de las 13 notas `documentation-updates-*.md` que
@@ -30,7 +30,7 @@
 | `docs/seguimiento/diferencias-prototipo-frontend.md` | Alineación visual (19/10) | Frontend | Denise |
 | `docs/sprint-4/CIERRE_SPRINT_3.md` §3 | S3-01 a S3-42 | Las dos | Varios |
 
-Las notas siguen dentro del código. Ver la [pregunta 1](#preguntas-abiertas).
+**14/11/2026 (ARRASTRE-S4, A4-09):** se borraron del código las notas del backend de US-25, US-43, US-44 y US-45 y las 8 del frontend (todo su contenido está en este archivo y en `docs/`). Sigue `backend/src/rewards/documentation-updates-us37.md`, porque tiene un dato que no está en ningún otro documento: una recompensa `DISABLED` por stock que además vence no cambia de motivo con el proceso diario (solo toma las `ACTIVE`); pasa a `EXPIRED` la próxima vez que se reevalúa, por ejemplo al editarla. Ver la [pregunta 1](#preguntas-abiertas).
 
 ---
 
@@ -269,13 +269,23 @@ que **no** está ahí.
 
 - **PD-4 y PD-5:** resueltas en los documentos del producto: la Definición del Producto v1.4 (09/11) pasa
   `confirmarCanje()` a US-40 y el Seguimiento v1.7 corrige los textos de US-43 y US-44 (sin reintegro).
-- **Comentario viejo:** `frontend/src/features/employees/schemas/employee.schema.ts:63` todavía dice que el generador
-  hace 12 caracteres (el código hace 8).
+- **Comentario viejo:** ✅ corregido el 14/11 (ARRASTRE-S4, A4-14): `employee.schema.ts` ya dice que el generador hace 8 caracteres.
 - **D-02, D-03 y CLI-DOC:** resueltas en el backend el 09/11 (`fix/cerrar-sprint4`).
 - **Prototipo:** el archivo único no coincide con `v2/`; falta el script de desempaquetado (D-37).
-- **Modales:** `Modal` no se cierra con Escape; cada uno suma su listener.
+- **Modales:** ✅ desde el 14/11 (A4-13) todos cierran con Escape; `Modal` no lo hace por sí solo, cada modal suma su listener (ver `deuda-tecnica.md`).
 
 ---
+
+## Sprint 5: decisiones del 03/12/2026
+
+Tomadas a pedido de Magali. Si el equipo quiere que valgan como regla, hay que llevarlas al contrato.
+
+| Tema | Decisión |
+|---|---|
+| Textos del Cliente para `MISSION_REWARD` y `BIRTHDAY_BONUS` | Los arma el frontend en el historial de puntos; la `description` del backend es la misma para todos los roles |
+| Foto en las respuestas de canjes | `reward.photoUrl` es la foto **actual** de la recompensa, no una copia del momento del canje |
+| Paginado de Misiones | 6 filas fijas, igual que el resto de los listados. **Difiere de S5-57** ("las filas que entran") |
+| Avatar en el encabezado del Cliente | En el celular se ve solo en Inicio, para que los títulos entren; desde tablet, en todas las pantallas |
 
 ## Preguntas abiertas
 
@@ -292,14 +302,14 @@ Son de producto o de contrato, o las dejó anotadas alguien para que decida el e
 | D-12 | Borrar `customer.reactivated` y `ACTIVATED` | Cierre S3 |
 | D-13 | Orden por apellido con tildes | Cierre S3 |
 | D-15 | Límite de intentos en memoria | Cierre S3 |
-| D-17 | Tests del frontend | Cierre S3 |
+| D-17 | ✅ Decidida (S5-30): se saca Vitest del Seguimiento y se hace el CI con GitHub Actions | Cierre S3 |
 | D-18 | `GET /customers/:id/status-history` sin pantalla | Cierre S3 |
 | D-19 | Límite de intentos de login, limpieza de sesiones, `npm audit`, verificación de email | Cierre S3 |
 | D-35 | Cuándo pasa `develop` a `main` | Cierre S3 |
 | D-37 | Reexportar el prototipo y subir el script | Cierre S3 |
 | D-38 | Diferencias del prototipo que el frontend mantuvo a propósito | Cierre S3 |
-| PD-3 | ¿Se mantiene `GET /movimientos-de-puntos` sin pantalla? | Contrato S4 |
-| PD-6 | ¿Se avisa al Cliente cuando se rechaza su canje? | Contrato S4 |
+| PD-3 | ✅ Decidida (S5-13): `GET /movimientos-de-puntos` se elimina en el Sprint 5 | Contrato S4 |
+| PD-6 | ✅ Decidida (S5-14): no hay aviso de canje rechazado; el Cliente lo ve en Mis canjes | Contrato S4 |
 | US-21 | ¿Se llevan al contrato el modal de confirmación, "Buscar otro cliente" y "Registrar otro consumo" con el mismo cliente? | US-21 front |
 | US-24 | ¿Se mueve `AdjustPointsModal` a `features/customers`? | US-24 front |
 | A-07 | ¿Sigue haciendo falta la ficha del cliente para el Cajero? | Cierre S3 |

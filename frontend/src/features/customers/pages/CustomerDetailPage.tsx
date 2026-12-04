@@ -1,3 +1,4 @@
+import { TABLE_PAGE_SIZE } from '@/shared/lib/pagination'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { DOCUMENT_TYPES } from '@/domain/documents'
@@ -9,8 +10,10 @@ import {
   useCustomerPoints,
 } from '@/features/cashier'
 import { ConsumptionDetailModal } from '@/features/consumptions'
+import { CustomerMissionsPanel, useCustomerMissions } from '@/features/missions'
 import { StatusText } from '@/shared/components/feedback/StatusText'
 import { AdminPanel } from '@/shared/components/ui/AdminPanel'
+import { Avatar } from '@/shared/components/ui/Avatar'
 import { Alert, AlertMessages } from '@/shared/components/ui/Alert'
 import { Badge } from '@/shared/components/ui/Badge'
 import { Button } from '@/shared/components/ui/Button'
@@ -37,9 +40,9 @@ import { useCustomer, useCustomerConsumptions } from '../api/customers.queries'
 // La pestaña de consumos muestra los últimos 5 (contrato del Sprint 3, §3.4.1). La de movimientos
 // muestra todos, de a 10 (contrato del Sprint 4, §3.13.3)
 const TAB_LIMIT = 5
-const MOVEMENTS_PAGE_SIZE = 10
+const MOVEMENTS_PAGE_SIZE = TABLE_PAGE_SIZE
 
-type Tab = 'consumptions' | 'movements'
+type Tab = 'consumptions' | 'movements' | 'missions'
 
 // Etiqueta de datos del prototipo (FichaCliente): 12 px, negrita, mayúsculas, marrón
 const labelClass = 'text-xs font-bold uppercase tracking-[0.025em] text-[#7e3e20]'
@@ -58,6 +61,12 @@ export function CustomerDetailPage() {
   const customer = useCustomer(id)
   const points = useCustomerPoints(Number.isInteger(id) ? id : null)
   const [tab, setTab] = useState<Tab>('consumptions')
+  const [missionPeriod, setMissionPeriod] = useState('')
+  const missions = useCustomerMissions(
+    Number.isInteger(id) ? id : null,
+    missionPeriod || undefined,
+    tab === 'missions',
+  )
   const [adjusting, setAdjusting] = useState(false)
 
   // Rutas relativas a la URL (/admin/clientes/:id): un feature no importa de app/
@@ -124,6 +133,14 @@ export function CustomerDetailPage() {
           llegando a 32 px del borde de abajo */}
       <AdminPanel
         title={`${data.firstName} ${data.lastName}`}
+        titleSuffix={
+          <Avatar
+            firstName={data.firstName}
+            lastName={data.lastName}
+            photoUrl={data.photoUrl}
+            className="size-12 text-base"
+          />
+        }
         className="min-h-[calc(100svh-8rem-3.5rem)]"
         actions={
           <div className="flex flex-wrap gap-2">
@@ -176,6 +193,13 @@ export function CustomerDetailPage() {
                   ? `Le faltan ${formatInteger(summary.level.pointsToNext)} pts para ${LEVELS[summary.level.next]}`
                   : 'Nivel máximo alcanzado'}
               </p>
+              {/* NIV-BEN (CA-NB.5): el beneficio del nivel, solo si tiene texto */}
+              {summary.level.benefit && (
+                <p className="text-[13px] text-[#2b1a10]">
+                  <span className="font-medium">Beneficio:</span>{' '}
+                  {summary.level.benefit}
+                </p>
+              )}
             </div>
 
             <div className="mt-3.5 border-t border-[#f6d0b1] pt-3">
@@ -203,12 +227,13 @@ export function CustomerDetailPage() {
         <div
           role="tablist"
           aria-label="Actividad del cliente"
-          className={cn(segmentedTabsStyles.group, 'mt-7 max-w-[460px]')}
+          className={cn(segmentedTabsStyles.group, 'mt-7 max-w-[620px] grid-cols-3')}
         >
           {(
             [
               ['consumptions', 'Últimos consumos'],
               ['movements', 'Movimientos de puntos'],
+              ['missions', 'Misiones'],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -230,8 +255,16 @@ export function CustomerDetailPage() {
         <div role="tabpanel" className="mt-4">
           {tab === 'consumptions' ? (
             <ConsumptionsTab customerId={id} documentNumber={data.documentNumber} />
-          ) : (
+          ) : tab === 'movements' ? (
             <MovementsTab customerId={id} />
+          ) : (
+            <CustomerMissionsPanel
+              missions={missions.data}
+              period={missionPeriod}
+              onPeriodChange={setMissionPeriod}
+              isPending={missions.isPending}
+              error={missions.error}
+            />
           )}
         </div>
       </AdminPanel>
@@ -303,7 +336,7 @@ function ConsumptionsTab({
               </TableCell>
               <TableCell className="text-right">
                 {/* Detalle del consumo (US-23), en un modal */}
-                <Button
+                <Button size="sm"
                   type="button"
                   variant="secondary"
                   onClick={() => setOpenCode(consumption.code)}
@@ -409,6 +442,7 @@ function MovementsTab({ customerId }: { customerId: number }) {
             <Button
               type="button"
               variant="secondary"
+              size="sm"
               disabled={page <= 1 || movements.isFetching}
               onClick={() => setPage((current) => current - 1)}
             >
@@ -417,6 +451,7 @@ function MovementsTab({ customerId }: { customerId: number }) {
             <Button
               type="button"
               variant="secondary"
+              size="sm"
               disabled={page >= totalPages || movements.isFetching}
               onClick={() => setPage((current) => current + 1)}
             >

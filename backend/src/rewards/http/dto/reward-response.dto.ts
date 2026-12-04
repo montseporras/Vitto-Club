@@ -12,8 +12,8 @@ export type RewardResponse = {
   daysToExpire: number | null;
   status: RewardStatus;
   disabledReason: RewardDisabledReason | null;
-  // Siempre null en el Sprint 4 (§3.3): la foto llega en el Sprint 5
-  photoUrl: null;
+  // US-34 (S5 §3.5.2): la secure_url de Cloudinary, o null si no tiene foto
+  photoUrl: string | null;
   usedCount: number;
   confirmedCount: number;
   updatedAt: string;
@@ -40,7 +40,7 @@ export class RewardResponseDto {
       daysToExpire: daysToExpire(reward.getExpiresAt(), hoyArgentina),
       status: reward.getStatus(),
       disabledReason: reward.getDisabledReason(),
-      photoUrl: null,
+      photoUrl: reward.getPhotoUrl(),
       usedCount: reward.getUsedCount(),
       updatedAt: reward.getUpdatedAt().toISOString(),
     };

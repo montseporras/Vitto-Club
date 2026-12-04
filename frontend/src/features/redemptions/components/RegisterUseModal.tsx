@@ -9,7 +9,7 @@ import { DataList } from '@/shared/components/ui/DataList'
 import { Modal } from '@/shared/components/ui/Modal'
 import { formatInteger } from '@/shared/lib/numbers'
 import { cn } from '@/shared/lib/utils'
-import { pointsToneStyles } from '@/styles/ui'
+import { modalStyles, pointsToneStyles } from '@/styles/ui'
 import { useRegisterRedemptionUse } from '../api/redemptions.queries'
 import { expiresInText, isExpiringSoon } from '../lib/format'
 import { useEscapeKey } from '../lib/use-escape-key'
@@ -58,7 +58,7 @@ export function RegisterUseModal({
 
   if (result) {
     return (
-      <Modal title="Canje utilizado" onClose={onClose} className="max-w-3xl">
+      <Modal title="Canje utilizado" onClose={onClose} tone="plain">
         <Alert variant="success">
           <strong>
             Canje {redemption.code} utilizado. Entregar: {redemption.reward.name}.
@@ -85,7 +85,7 @@ export function RegisterUseModal({
             { label: 'Cliente', value: customerLine },
           ]}
         />
-        <div className="mt-5 flex justify-end">
+        <div className={modalStyles.footer}>
           <Button type="button" onClick={onClose}>
             Listo
           </Button>
@@ -97,7 +97,7 @@ export function RegisterUseModal({
   const canReject = Boolean(error?.code && REJECTABLE_ERRORS.includes(error.code))
 
   return (
-    <Modal title={`Registrar uso del canje ${redemption.code}`} onClose={onClose} className="max-w-3xl">
+    <Modal title={`Registrar uso del canje ${redemption.code}`} onClose={onClose} tone="plain">
       <DataList
         items={[
           { label: 'Código', value: redemption.code },
@@ -125,7 +125,7 @@ export function RegisterUseModal({
         </Alert>
       )}
 
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
+      <div className={modalStyles.footer}>
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancelar
         </Button>
@@ -144,6 +144,7 @@ export function RegisterUseModal({
         {/* Con un error, el canje ya no se puede usar desde esta ventana */}
         {!error && (
           <Button
+            loading={register.isPending}
             type="button"
             disabled={register.isPending}
             onClick={() => register.mutate(redemption.code, { onSuccess: () => onUsed?.() })}

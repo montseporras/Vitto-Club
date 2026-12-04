@@ -33,7 +33,7 @@ export type CustomerDeactivatedEvent = { customerId: number };
 // --- Recompensas y canjes (Sprint 4, contrato S4 §3.10.4 y §8.4) --------------------------
 // rewards no importa redemptions: publica estos eventos dentro de su transacción y redemptions
 // rechaza los canjes Confirmados de esa recompensa (US-43). Payload definido en US-43, a pedido de
-// Melisa (ver src/redemptions/documentation-updates-us43.md).
+// Melisa.
 
 // Lo emite rewards al desactivar una recompensa (US-36, PATCH /recompensas/:id/desactivar).
 export const REWARD_DEACTIVATED = 'reward.deactivated';
@@ -67,13 +67,6 @@ export type CustomerCreatedEvent = { customerId: number; email: string; document
 export const CUSTOMER_EMAIL_CHANGED = 'customer.email-changed';
 export type CustomerEmailChangedEvent = { customerId: number; email: string };
 
-// Lo emite customers cuando el Administrador corrige el número de documento de un cliente
-// (CLI-ADM, CA-CLI.7; evento nuevo, decisión a pedido de Magali). Lo escucha accounts: si la cuenta
-// todavía tiene la contraseña inicial (mustChangePassword = true), la contraseña pasa a ser el
-// documento nuevo. documentNumber ya viene normalizado y no se guarda: solo su hash.
-export const CUSTOMER_DOCUMENT_CHANGED = 'customer.document-changed';
-export type CustomerDocumentChangedEvent = { customerId: number; documentNumber: string };
-
 // Lo emite customers cuando el cliente cambia su correo desde Mi perfil (PERFIL, contrato §3.10.4),
 // ANTES de escribir nada. Lo escucha accounts: verifica la contraseña actual (con el límite de
 // intentos compartido) y que el correo no lo use otra cuenta activa. Si algo falla, tira el error
@@ -91,3 +84,17 @@ export type CustomerEmailChangeRequestedEvent = {
 // de la cookie refresh_token del pedido (la sesión que sigue abierta); sin cookie, se cierran todas.
 export const ACCOUNT_PASSWORD_CHANGED = 'account.password-changed';
 export type AccountPasswordChangedEvent = { accountId: number; currentRefreshToken?: string };
+
+// Lo emite missions cuando un consumo completa una misión (US-30, contrato S5 §3.2). EXCEPCIÓN a la
+// regla 1: se publica DESPUÉS del commit (lo llama ConsumptionsService cuando terminó la transacción),
+// porque dispara el correo MISSION de US-50 y un correo nunca deshace un consumo (§3.8.3). Si el
+// listener falla, el consumo ya quedó. `period` en YYYY-MM; rewardPoints = snapshot (null = sin recompensa).
+export const MISSION_COMPLETED = 'mission.completed';
+export type MissionCompletedEvent = {
+  customerMissionId: number;
+  missionId: number;
+  customerId: number;
+  missionName: string;
+  rewardPoints: number | null;
+  period: string;
+};

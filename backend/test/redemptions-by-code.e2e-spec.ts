@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { AccessTokenIssuer } from '../src/auth/domain/port/access-token-issuer.js';
 import type { AuthRole } from '../src/auth/domain/auth-role.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { deletePointsMovements } from './delete-points-movements.js';
 import { REDEMPTION_DURATION_MS } from '../src/redemptions/domain/redemption.js';
 
 // US-44: el barrido no corre durante los e2e (ver la nota en test/redemptions-expiration.e2e-spec.ts)
@@ -64,7 +65,7 @@ describe('Canjes por código (e2e, US-41)', () => {
   });
 
   async function cleanDatabase() {
-    await prisma.pointsMovement.deleteMany();
+    await deletePointsMovements(prisma);
     await prisma.pointsLot.deleteMany();
     await prisma.customerPoints.deleteMany();
     await prisma.redemption.deleteMany();
@@ -159,6 +160,18 @@ describe('Canjes por código (e2e, US-41)', () => {
     request(app.getHttpServer()).get(`/api/canjes/${encodeURIComponent(path)}`).set(headers);
 
   describe('buscar (CA-41.1)', () => {
+    it('S5 §3.5.2: el canje trae la foto actual de la recompensa', async () => {
+      const s = await seed();
+      await prisma.reward.update({
+        where: { id: s.cafe.id },
+        data: { photoUrl: 'https://images.fake.test/cafe.jpg', photoPublicId: 'vitto-club/rewards/cafe' },
+      });
+
+      const res = await get('K7MP2X', cashierHeaders(s)).expect(200);
+
+      expect(res.body.reward.photoUrl).toBe('https://images.fake.test/cafe.jpg');
+    });
+
     it('devuelve el canje completo con el cliente y su tipo de documento reales', async () => {
       const s = await seed();
 
@@ -167,7 +180,7 @@ describe('Canjes por código (e2e, US-41)', () => {
       expect(res.body).toMatchObject({
         code: 'K7MP2X',
         status: 'CONFIRMED',
-        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150 },
+        reward: { id: s.cafe.id, name: 'Café + medialuna', points: 150, photoUrl: null },
         customer: {
           id: s.carolina.id,
           firstName: 'Carolina',

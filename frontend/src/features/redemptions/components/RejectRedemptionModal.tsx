@@ -13,6 +13,7 @@ import { Button } from '@/shared/components/ui/Button'
 import { Modal } from '@/shared/components/ui/Modal'
 import { Textarea } from '@/shared/components/ui/Textarea'
 import { formatInteger } from '@/shared/lib/numbers'
+import { modalStyles } from '@/styles/ui'
 import { useRejectRedemption } from '../api/redemptions.queries'
 import { useEscapeKey } from '../lib/use-escape-key'
 import {
@@ -56,6 +57,8 @@ export function RejectRedemptionModal({ redemption, customer, onClose }: RejectR
   } = useForm<RejectRedemptionFormInput, unknown, RejectRedemptionFormOutput>({
     resolver: zodResolver(rejectRedemptionSchema),
     defaultValues: { reason: '' },
+    // Valida mientras se escribe: el error aparece en el campo, no todos al final
+    mode: 'onChange',
   })
 
   const pickChip = (label: string) => {
@@ -85,7 +88,7 @@ export function RejectRedemptionModal({ redemption, customer, onClose }: RejectR
   )
 
   return (
-    <Modal title={`Rechazar canje ${redemption.code}`} onClose={onClose} className="max-w-3xl">
+    <Modal title={`Rechazar canje ${redemption.code}`} onClose={onClose} tone="plain">
       <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="rounded-2xl border border-orange-200 bg-orange-50/60 px-4 py-3 text-sm">
           <p>
@@ -110,7 +113,7 @@ export function RejectRedemptionModal({ redemption, customer, onClose }: RejectR
               type="button"
               variant={chip === label ? 'primary' : 'secondary'}
               aria-pressed={chip === label}
-              className="h-8 px-3 text-xs"
+              size="sm"
               onClick={() => pickChip(label)}
             >
               {label}
@@ -141,12 +144,12 @@ export function RejectRedemptionModal({ redemption, customer, onClose }: RejectR
           </Alert>
         )}
 
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <div className={modalStyles.footer}>
           <Button type="button" variant="secondary" onClick={onClose}>
             Volver
           </Button>
           {!finalError && (
-            <Button type="submit" disabled={reject.isPending}>
+            <Button loading={reject.isPending} type="submit" disabled={reject.isPending}>
               Rechazar
             </Button>
           )}

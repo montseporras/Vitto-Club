@@ -1,5 +1,6 @@
 import type { DocumentType } from '@/domain/documents'
 import type { Level } from '@/domain/levels'
+import type { MyMission } from './missions'
 
 /** GET y PATCH /customers/me (contrato §3.10.3). Sin `active` ni `deactivatedAt`. */
 export type MyProfile = {
@@ -14,6 +15,8 @@ export type MyProfile = {
   dateOfBirth: string | null
   /** ISO UTC */
   createdAt: string
+  /** URL firmada que vence a la hora; null sin foto (S5 §3.5.3) */
+  photoUrl: string | null
 }
 
 /**
@@ -46,8 +49,18 @@ export type MyPoints = {
     nextMinPoints: number | null
     pointsToNext: number
     progressPercent: number
+    /** Texto informativo del nivel actual (NIV-BEN, S5 §3.10); null si no tiene. */
+    benefit: string | null
+    /** Texto informativo del nivel siguiente; null si no tiene o ya está en Oro. */
+    nextBenefit: string | null
   }
   nextExpirations: { points: number; expiresAt: string }[]
+}
+
+/** PATCH /customers/me/misiones/:id/reclamar (§3.3.3). */
+export type ClaimMissionRewardResult = {
+  customerMission: MyMission
+  balanceAfter: number
 }
 
 /** Códigos de error de Mi perfil: las decisiones se toman por estos, nunca por el mensaje. */
