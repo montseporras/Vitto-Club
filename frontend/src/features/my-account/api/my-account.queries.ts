@@ -14,6 +14,7 @@ import {
   getMyMissions,
   getMyPoints,
   getMyProfile,
+  getMyPromotions,
   updateMyProfile,
   uploadMyPhoto,
 } from './my-account.api'
@@ -88,3 +89,7 @@ export const useChangeMyPassword = () =>
     mutationFn: changeMyPassword,
     onSuccess: () => updateSessionUser({ mustChangePassword: false }),
   })
+
+/** PROMO-CATALOGO: las promociones activas del carrusel del Inicio y de su detalle. */
+export const useMyPromotions = () =>
+  useQuery({ queryKey: myAccountKeys.promotions(), queryFn: getMyPromotions })

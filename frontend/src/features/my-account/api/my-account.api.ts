@@ -1,6 +1,7 @@
 import { toApiError } from '@/shared/api/ApiError'
 import { http } from '@/shared/api/http'
 import type { MyMission } from '../types/missions'
+import type { CustomerPromotion } from '../types/promotions'
 import type {
   ChangePasswordBody,
   ClaimMissionRewardResult,
@@ -91,6 +92,16 @@ export async function getMyMissions(period?: string) {
     const res = await http.get<MyMission[]>('/customers/me/misiones', {
       params: period ? { period } : undefined,
     })
+    return res.data
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
+/** PROMO-CATALOGO: GET /customers/me/promociones, las promociones activas, la más nueva primero. */
+export async function getMyPromotions() {
+  try {
+    const res = await http.get<CustomerPromotion[]>('/customers/me/promociones')
     return res.data
   } catch (error) {
     throw toApiError(error)

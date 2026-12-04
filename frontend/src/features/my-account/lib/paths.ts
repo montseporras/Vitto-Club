@@ -8,7 +8,7 @@ export { CUSTOMER_PATHS }
 export const HISTORY_VIEW_PARAM = 'vista'
 export const HISTORY_REDEMPTIONS_VIEW = 'canjes'
 
-export const promotionPath = (slug: string) => `${CUSTOMER_PATHS.root}/promos/${slug}`
+export const promotionPath = (id: number) => `${CUSTOMER_PATHS.root}/promos/${id}`
 export const rewardPath = (id: number) => `${CUSTOMER_PATHS.rewards}/${id}`
 export const historyRedemptionsPath = () =>
   `${CUSTOMER_PATHS.history}?${HISTORY_VIEW_PARAM}=${HISTORY_REDEMPTIONS_VIEW}`

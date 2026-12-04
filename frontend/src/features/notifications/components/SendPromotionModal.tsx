@@ -1,7 +1,4 @@
-// Modal "Enviar promoción" (US-15, CA-15.2 a CA-15.4, contrato S5 §3.7.3 y §3.7.5). Arranca vacío:
-// Asunto, Mensaje con contador, "Cuándo se envía" (Ahora / Programar con fecha y hora), Destinatarios
-// con "Le llega a {n} clientes activos." y la vista previa con el logo fijo. Los errores del backend
-// van en el aviso rojo de arriba del modal, como en el prototipo.
+// Modal "Enviar promoción" (US-15, CA-15.2 a CA-15.4, contrato S5 §3.7.3 y §3.7.5). Desde PROMO-CATALOGO se abre desde// una promoción creada: Asunto y Mensaje vienen precargados con su título y descripción y se pueden cambiar antes de// mandar. Sigue: "Cuándo se envía" (Ahora / Programar con fecha y hora), Destinatarios con "Le llega a {n} clientes// activos." y la vista previa con el logo fijo. Los errores del backend van en el aviso rojo de arriba del modal.
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { LEVELS } from '@/domain/levels'
@@ -23,6 +20,7 @@ import { usePromotionRecipients, useSendPromotion } from '../api/promotions.quer
 import { exampleValues, replaceVariables, variablesHint } from '../lib/message-variables'
 import { MAX_BODY_LENGTH, MAX_SUBJECT_LENGTH } from '../schemas/message.schema'
 import { sendPromotionSchema, type SendPromotionFormValues } from '../schemas/send-promotion.schema'
+import type { Promotion } from '../types/promotions'
 import { EmailPreview } from './EmailPreview'
 
 const WHEN_OPTIONS = [
@@ -37,7 +35,14 @@ const AUDIENCE_OPTIONS = [
   { value: 'GOLD', label: `Clientes de nivel ${LEVELS.GOLD}` },
 ]
 
-const EMPTY_FORM: SendPromotionFormValues = { subject: '', body: '', when: 'NOW', scheduledAt: '', audience: 'ALL' }
+// Precargado con la promoción; el asunto se corta al largo máximo del correo
+const initialForm = (promotion: Promotion): SendPromotionFormValues => ({
+  subject: promotion.title.slice(0, MAX_SUBJECT_LENGTH),
+  body: promotion.description,
+  when: 'NOW',
+  scheduledAt: '',
+  audience: 'ALL',
+})
 
 // "Le llega a 1 cliente activo." / "Le llega a 120 clientes activos." (prototipo)
 const recipientsText = (count: number) =>
@@ -46,13 +51,14 @@ const recipientsText = (count: number) =>
 function sendErrorMessages(error: unknown): string[] {
   const apiError = toApiError(error)
   if (apiError.status === 403) return ['Solo un Administrador puede enviar promociones.']
+  if (apiError.code === 'PROMOTION_NOT_ACTIVE') return ['La promoción está inactiva: activala para enviarla.']
   if (apiError.messages.length > 0) return apiError.messages
   return ['No se pudo enviar la promoción. Intentá nuevamente.']
 }
 
-type SendPromotionModalProps = { onClose: () => void }
+type SendPromotionModalProps = { promotion: Promotion; onClose: () => void }
 
-export function SendPromotionModal({ onClose }: SendPromotionModalProps) {
+export function SendPromotionModal({ promotion, onClose }: SendPromotionModalProps) {
   const toast = useToast()
   const send = useSendPromotion()
 
@@ -63,7 +69,7 @@ export function SendPromotionModal({ onClose }: SendPromotionModalProps) {
     formState: { errors, isDirty },
   } = useForm<SendPromotionFormValues>({
     resolver: zodResolver(sendPromotionSchema),
-    defaultValues: EMPTY_FORM,
+    defaultValues: initialForm(promotion),
     // Valida mientras se escribe: el error aparece en el campo, no todos al final
     mode: 'onChange',
   })
@@ -85,6 +91,7 @@ export function SendPromotionModal({ onClose }: SendPromotionModalProps) {
   const onSubmit = handleSubmit((form) => {
     send.mutate(
       {
+        promotionId: promotion.id,
         subject: form.subject,
         body: form.body,
         level: form.audience === 'ALL' ? null : form.audience,
@@ -105,7 +112,12 @@ export function SendPromotionModal({ onClose }: SendPromotionModalProps) {
   })
 
   return (
-    <Modal title="Enviar promoción" onClose={requestClose} className="max-w-[640px]">
+    <Modal
+      title="Enviar promoción"
+      description={`Promoción: ${promotion.title}. Revisá el asunto y el mensaje antes de enviarla.`}
+      onClose={requestClose}
+      className="max-w-[640px]"
+    >
       <form onSubmit={onSubmit} noValidate className="space-y-3">
         {send.isError && (
           <Alert variant="error">
@@ -191,7 +203,7 @@ export function SendPromotionModal({ onClose }: SendPromotionModalProps) {
           body={replaceVariables(body, examples)}
           subjectPlaceholder="Asunto de la promoción"
           bodyPlaceholder="Mensaje de la promoción."
-          note="La promoción no se guarda: solo quedan los envíos en el historial."
+          note="El envío queda en el historial de notificaciones."
         />
 
         <div className="flex justify-end gap-2 pt-2">

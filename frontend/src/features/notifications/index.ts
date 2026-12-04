@@ -16,8 +16,11 @@ export type {
   UpdateMessagesConfigurationDto,
 } from './types/notifications'
 export type {
+  Promotion,
+  PromotionBody,
   PromotionRecipients,
   PromotionSend,
   PromotionSendStatus,
+  PromotionStatus,
   SendPromotionDto,
 } from './types/promotions'

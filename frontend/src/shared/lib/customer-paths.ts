@@ -2,7 +2,7 @@
 // usan el router (`app/`) y las pantallas del feature `my-account`, que no puede importar `app/`.
 export const CUSTOMER_PATHS = {
   root: '/mi-cuenta',
-  promotion: '/mi-cuenta/promos/:slug',
+  promotion: '/mi-cuenta/promos/:id',
   redemptions: '/mi-cuenta/canjes',
   history: '/mi-cuenta/historial',
   missions: '/mi-cuenta/misiones',
