@@ -5,7 +5,7 @@ import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { useToast } from '@/shared/components/feedback/useToast'
 import { StatusText } from '@/shared/components/feedback/StatusText'
 import { Alert } from '@/shared/components/ui/Alert'
-import { Select } from '@/shared/components/ui/Select'
+import { FilterSelect } from '@/shared/components/ui/FilterSelect'
 import { ICONS } from '@/shared/components/ui/icons'
 import { formatInteger } from '@/shared/lib/numbers'
 import { cn } from '@/shared/lib/utils'
@@ -58,13 +58,14 @@ export function MissionsPage() {
         <label className="sr-only" htmlFor="my-missions-period">
           Meses anteriores
         </label>
-        <Select
+        <FilterSelect
           id="my-missions-period"
           aria-label="Meses anteriores"
           value={period}
-          onChange={(event) => setPeriod(event.target.value)}
+          onChange={setPeriod}
           options={periodOptions}
-          className="h-9 w-auto min-w-36 py-1 text-xs"
+          className="w-44 shrink-0"
+          buttonClassName="h-9 text-xs"
         />
       </div>
 

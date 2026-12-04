@@ -82,7 +82,7 @@ export function VoidConsumptionModal({
 
   if (voided) {
     return (
-      <Modal title="Consumo anulado" onClose={onClose} tone="light" titleClassName="font-number font-normal lining-nums tabular-nums" className="max-w-3xl">
+      <Modal title="Consumo anulado" onClose={onClose} tone="plain">
         <Alert variant="success" className="mb-5">
           <p>
             Consumo {code} anulado. Se revirtieron{' '}
@@ -93,12 +93,12 @@ export function VoidConsumptionModal({
           ¿Registrar un nuevo consumo para este cliente?
         </p>
         <FormActions>
-          <Button type="button" variant="secondary" size="lg" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             No
           </Button>
           <Button
             type="button"
-            size="lg"
+           
             onClick={() => {
               onRegisterNew?.()
               onClose()
@@ -117,7 +117,7 @@ export function VoidConsumptionModal({
   const negative = resulting !== undefined && resulting < 0
 
   return (
-    <Modal title={`Anular consumo ${code}`} onClose={onClose} tone="light" titleClassName="font-number font-normal lining-nums tabular-nums" className="max-w-3xl">
+    <Modal title={`Anular consumo ${code}`} onClose={onClose} tone="plain">
       <form noValidate onSubmit={handleSubmit(onSubmit)}>
         <p className="text-sm text-accent-800">
           Los consumos no se pueden editar. Si el monto es incorrecto, anulalo y
@@ -201,10 +201,10 @@ export function VoidConsumptionModal({
         )}
 
         <FormActions>
-          <Button type="button" variant="secondary" size="lg" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Volver
           </Button>
-          <Button loading={voidMutation.isPending} type="submit" size="lg" disabled={voidMutation.isPending}>
+          <Button loading={voidMutation.isPending} type="submit" disabled={voidMutation.isPending}>
             Confirmar anulación
           </Button>
         </FormActions>

@@ -3,6 +3,7 @@ import { cn } from '@/shared/lib/utils'
 import { modalStyles } from '@/styles/ui'
 import { Icon } from './Icon'
 import { ICONS } from './icons'
+import { PlainModalContext } from './plain-modal'
 
 type ModalProps = {
   title: string
@@ -13,16 +14,14 @@ type ModalProps = {
   label?: string
   /** Si se pasa, muestra el botón "Cerrar" en el encabezado. */
   onClose?: () => void
-  /** 'light': encabezado en naranja pastel (detalle y anulación de un consumo). */
-  tone?: 'default' | 'light'
-  /** Clases extra del título (ej. la fuente de los números). */
-  titleClassName?: string
+  /** 'plain': panel blanco sin encabezado de color, como "Crear recompensa". */
+  tone?: 'default' | 'plain'
   children: ReactNode
   className?: string
   bodyClassName?: string
 }
 
-/** Diálogo modal con encabezado naranja, como la tarjeta principal. */
+/** Diálogo modal: con encabezado naranja o, con tone="plain", blanco. */
 export function Modal({
   title,
   eyebrow,
@@ -30,11 +29,39 @@ export function Modal({
   label,
   onClose,
   tone = 'default',
-  titleClassName,
   children,
   className,
   bodyClassName,
 }: ModalProps) {
+  if (tone === 'plain') {
+    return (
+      <div
+        className={cn(modalStyles.overlay, modalStyles.plainOverlay)}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label ?? title}
+      >
+        <div className={cn(modalStyles.panel, modalStyles.plainPanel, className)}>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar"
+              title="Cerrar"
+              className={modalStyles.closeIcon}
+            >
+              <Icon d={ICONS.close} className="size-5" />
+            </button>
+          )}
+          <h3 className={modalStyles.plainTitle}>{title}</h3>
+          <div className={cn('mt-4', bodyClassName)}>
+            <PlainModalContext value={true}>{children}</PlainModalContext>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       className={modalStyles.overlay}
@@ -43,17 +70,10 @@ export function Modal({
       aria-label={label ?? title}
     >
       <div className={cn(modalStyles.panel, className)}>
-        <header
-          className={cn(modalStyles.header, tone === 'light' && 'bg-accent-200 text-accent-900')}
-        >
+        <header className={modalStyles.header}>
           <div className="min-w-0">
             {eyebrow && <p className={modalStyles.eyebrow}>{eyebrow}</p>}
-            <h3
-              className={cn(
-                eyebrow ? modalStyles.titleWithEyebrow : modalStyles.title,
-                titleClassName,
-              )}
-            >
+            <h3 className={eyebrow ? modalStyles.titleWithEyebrow : modalStyles.title}>
               {title}
             </h3>
             {description && (
@@ -64,10 +84,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              className={cn(
-                modalStyles.close,
-                tone === 'light' && 'bg-accent-900/10 text-accent-900 hover:bg-accent-900/20',
-              )}
+              className={modalStyles.close}
             >
               Cerrar
               <Icon d={ICONS.close} className="size-4" />

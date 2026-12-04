@@ -6,7 +6,7 @@
 // datos se muestran en modo sólo lectura.
 import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { EMPLOYEE_ROLES } from '@/domain/roles';
 import { toApiError } from '@/shared/api/ApiError';
 import { FormActions } from '@/shared/components/forms/FormActions';
@@ -17,7 +17,7 @@ import { Alert } from '@/shared/components/ui/Alert';
 import { Button } from '@/shared/components/ui/Button';
 import { DeleteButton } from '@/shared/components/ui/DeleteButton';
 import { Input } from '@/shared/components/ui/Input';
-import { Select } from '@/shared/components/ui/Select';
+import { FilterSelect } from '@/shared/components/ui/FilterSelect';
 import { useUpdateEmployee } from '../api/employees.queries';
 import {
   editEmployeeSchema,
@@ -74,6 +74,7 @@ export function EditEmployeeForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isDirty },
   } = useForm<EditEmployeeFormValues>({
     resolver: zodResolver(editEmployeeSchema),
@@ -169,13 +170,20 @@ export function EditEmployeeForm({
 
       <FormSection step={3} title="Acceso">
         <FormField id="role" label="Rol" error={errors.role?.message}>
-          <Select
-            id="role"
-            options={ROLE_OPTIONS}
-            disabled={isReadOnly}
-            aria-invalid={errors.role ? true : undefined}
-            aria-describedby={errors.role ? 'role-error' : undefined}
-            {...register('role')}
+          <Controller
+            control={control}
+            name="role"
+            render={({ field }) => (
+              <FilterSelect
+                id="role"
+                value={field.value}
+                options={ROLE_OPTIONS}
+                disabled={isReadOnly}
+                aria-invalid={errors.role ? true : undefined}
+                aria-describedby={errors.role ? 'role-error' : undefined}
+                onChange={field.onChange}
+              />
+            )}
           />
         </FormField>
       </FormSection>

@@ -6,6 +6,7 @@ import { StatusText } from '@/shared/components/feedback/StatusText'
 import { useModalEscape } from '@/shared/hooks/useModalEscape'
 import { isoToDisplayDateTime } from '@/shared/lib/dates'
 import { formatInteger } from '@/shared/lib/numbers'
+import { modalStyles } from '@/styles/ui'
 import { useMission, useMissionCompletions } from '../api/missions.queries'
 import type { Mission } from '../types/mission'
 import {
@@ -39,7 +40,7 @@ export function MissionDetailModal({ missionId, onClose, onEdit }: MissionDetail
     <Modal
       title={missionData?.name ?? 'Detalle de la misión'}
       onClose={onClose}
-      className="max-h-[calc(100vh-32px)] max-w-[720px] overflow-y-auto"
+      tone="plain"
       bodyClassName="space-y-4"
     >
       {mission.isPending && <StatusText>Cargando misión…</StatusText>}
@@ -93,8 +94,8 @@ export function MissionDetailModal({ missionId, onClose, onEdit }: MissionDetail
           </div>
 
           <section aria-labelledby="mission-completed-customers">
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 border-b border-[#fbe6d4] pb-2">
-              <h4 id="mission-completed-customers" className="font-bold text-[#7e3e20]">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 border-b border-[#fbe6d4] pb-1">
+              <h4 id="mission-completed-customers" className="text-base font-bold text-[#7e3e20]">
                 Clientes que la completaron
               </h4>
               <span className="text-xs text-[#7a6e63]">
@@ -170,7 +171,7 @@ export function MissionDetailModal({ missionId, onClose, onEdit }: MissionDetail
           </section>
         </>
       )}
-      <div className="flex justify-end gap-2">
+      <div className={modalStyles.footer}>
         <Button type="button" variant="secondary" autoFocus onClick={onClose}>
           Cerrar
         </Button>

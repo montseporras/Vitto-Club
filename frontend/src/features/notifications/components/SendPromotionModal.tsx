@@ -3,7 +3,7 @@
 // con "Le llega a {n} clientes activos." y la vista previa con el logo fijo. Los errores del backend
 // van en el aviso rojo de arriba del modal, como en el prototipo.
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { LEVELS } from '@/domain/levels'
 import { toApiError } from '@/shared/api/ApiError'
 import { useToast } from '@/shared/components/feedback/useToast'
@@ -13,7 +13,7 @@ import { Alert, AlertMessages } from '@/shared/components/ui/Alert'
 import { Button } from '@/shared/components/ui/Button'
 import { Input } from '@/shared/components/ui/Input'
 import { Modal } from '@/shared/components/ui/Modal'
-import { Select } from '@/shared/components/ui/Select'
+import { FilterSelect } from '@/shared/components/ui/FilterSelect'
 import { Textarea } from '@/shared/components/ui/Textarea'
 import { useModalEscape } from '@/shared/hooks/useModalEscape'
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard'
@@ -164,11 +164,18 @@ export function SendPromotionModal({ onClose }: SendPromotionModalProps) {
           </div>
 
           <FormField id="promotion-audience" label="Destinatarios" hideRequiredMark>
-            <Select
-              id="promotion-audience"
-              options={AUDIENCE_OPTIONS}
-              aria-describedby="promotion-audience-count"
-              {...register('audience')}
+            <Controller
+              control={control}
+              name="audience"
+              render={({ field }) => (
+                <FilterSelect
+                  id="promotion-audience"
+                  value={field.value}
+                  options={AUDIENCE_OPTIONS}
+                  aria-describedby="promotion-audience-count"
+                  onChange={field.onChange}
+                />
+              )}
             />
             {/* Sin conteo todavía (o si falló), no se muestra la línea (decisión de Melisa) */}
             {recipients.data && !recipients.isError && (

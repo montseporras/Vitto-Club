@@ -2,22 +2,13 @@
 @import './theme.css';
 
 /*
- * Caja y Administración (clase vc-staff en sus layouts): los dígitos de los títulos.
- * Playfair Display dibuja los dígitos "de antes" (el 7 baja, el 2 queda chico) y se mezclan raro con
- * los códigos y los montos. 'Vitto Heading' solo cubre los dígitos (U+0030–0039), con DM Sans, la
- * letra del texto; el resto de los caracteres cae en Playfair. Se aplica solo dentro de vc-staff:
- * la vista del Cliente conserva los títulos tal cual.
+ * Caja y Administración (clase vc-staff en sus layouts): Playfair Display dibuja por defecto los
+ * dígitos "de antes" (el 7 baja, el 2 queda chico) y se mezclan raro con los códigos y los montos.
+ * Con lining-nums los dígitos quedan a la altura de las mayúsculas, en la misma letra del título.
+ * La vista del Cliente conserva los títulos tal cual.
  */
-@font-face {
-  font-family: 'Vitto Heading';
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZOIHQ.woff2) format('woff2');
-  unicode-range: U+0030-0039;
-}
 .vc-staff {
-  --font-heading: 'Vitto Heading', 'Playfair Display', Georgia, serif;
+  font-variant-numeric: lining-nums;
 }
 
 @layer base {

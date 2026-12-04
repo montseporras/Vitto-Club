@@ -1,17 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import type { Control } from 'react-hook-form'
 import { Alert, AlertMessages } from '@/shared/components/ui/Alert'
 import { Button } from '@/shared/components/ui/Button'
 import { FormField } from '@/shared/components/forms/FormField'
 import { Input } from '@/shared/components/ui/Input'
 import { Modal } from '@/shared/components/ui/Modal'
-import { Select } from '@/shared/components/ui/Select'
+import { FilterSelect } from '@/shared/components/ui/FilterSelect'
 import { Textarea } from '@/shared/components/ui/Textarea'
 import { useToast } from '@/shared/components/feedback/useToast'
 import { useModalEscape } from '@/shared/hooks/useModalEscape'
 import { toApiError } from '@/shared/api/ApiError'
+import { modalStyles } from '@/styles/ui'
 import {
   useCreateMission,
   useDeleteMission,
@@ -301,8 +302,9 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
             : 'Crear misión mensual'
       }
       onClose={closeModal}
-      className={`${confirmingDelete ? 'max-w-[460px]' : 'max-w-[640px]'} overflow-y-auto`}
-      bodyClassName="space-y-4"
+      tone="plain"
+      className={confirmingDelete ? 'max-w-[460px]' : undefined}
+      bodyClassName="space-y-3"
     >
       {confirmingDelete ? (
         <div className="space-y-4">
@@ -317,7 +319,7 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
             la tienen en progreso este mes la pierden. Los que ya la completaron reciben su
             recompensa.
           </p>
-          <div className="flex justify-end gap-2">
+          <div className={modalStyles.footer}>
             <Button
               type="button"
               variant="secondary"
@@ -369,7 +371,7 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
 
       <form onSubmit={handleSubmit(save, onInvalid)} noValidate>
         {step === 1 ? (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <FormField id="mission-name" label="Nombre" error={errors.name?.message}>
               <Input
                 id="mission-name"
@@ -575,7 +577,7 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
               )}
             </fieldset>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className={modalStyles.footer}>
               <Button type="button" variant="secondary" onClick={onClose}>
                 Cancelar
               </Button>
@@ -585,11 +587,11 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <MissionSummary control={control} />
 
             <section aria-labelledby="mission-reward-heading" className="space-y-3">
-              <h4 id="mission-reward-heading" className="border-b border-[#fbe6d4] pb-2 font-bold text-[#7e3e20]">
+              <h4 id="mission-reward-heading" className={modalStyles.sectionTitle}>
                 Recompensa
               </h4>
               <FormField
@@ -623,7 +625,7 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
             </section>
 
             <section aria-labelledby="mission-validity-heading" className="space-y-3">
-              <h4 id="mission-validity-heading" className="border-b border-[#fbe6d4] pb-2 font-bold text-[#7e3e20]">
+              <h4 id="mission-validity-heading" className={modalStyles.sectionTitle}>
                 Vigencia
               </h4>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -632,14 +634,23 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
                   label="Mes de inicio"
                   error={errors.startMonth?.message}
                 >
-                  <Select
-                    id="mission-start-month"
-                    options={availableStartOptions}
-                    disabled={lockedStartMonth !== null}
-                    {...a11yError('mission-start-month', errors.startMonth?.message)}
-                    {...register('startMonth', {
-                      onChange: () => clearErrors('endMonth'),
-                    })}
+                  <Controller
+                    control={control}
+                    name="startMonth"
+                    render={({ field }) => (
+                      <FilterSelect
+                        id="mission-start-month"
+                        value={field.value}
+                        options={availableStartOptions}
+                        disabled={lockedStartMonth !== null}
+                        placement="top"
+                        {...a11yError('mission-start-month', errors.startMonth?.message)}
+                        onChange={(value) => {
+                          field.onChange(value)
+                          clearErrors('endMonth')
+                        }}
+                      />
+                    )}
                   />
                   {lockedStartMonth && (
                     <p className="mt-1 text-xs text-[#7a6e63]">
@@ -653,12 +664,20 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
                   hideRequiredMark
                   error={errors.endMonth?.message}
                 >
-                  <Select
-                    id="mission-end-month"
-                    disabled={repeats}
-                    options={endOptions}
-                    {...a11yError('mission-end-month', errors.endMonth?.message)}
-                    {...register('endMonth')}
+                  <Controller
+                    control={control}
+                    name="endMonth"
+                    render={({ field }) => (
+                      <FilterSelect
+                        id="mission-end-month"
+                        value={field.value}
+                        options={endOptions}
+                        disabled={repeats}
+                        placement="top"
+                        {...a11yError('mission-end-month', errors.endMonth?.message)}
+                        onChange={field.onChange}
+                      />
+                    )}
                   />
                   <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-[#3b2a20]">
                     <input
@@ -675,7 +694,7 @@ export function MissionCreateModal({ onClose, mission: initialMission }: Mission
               </div>
             </section>
 
-            <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <div className={modalStyles.footer}>
               {currentMission && (
                 <Button
                   type="button"

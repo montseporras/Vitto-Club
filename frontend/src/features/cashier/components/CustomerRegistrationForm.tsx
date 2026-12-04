@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, type ReactNode } from 'react'
+import { useContext, useEffect, type ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { DOCUMENT_TYPES, DOCUMENT_TYPE_VALUES } from '@/domain/documents'
 import { FormActions } from '@/shared/components/forms/FormActions'
@@ -10,6 +10,7 @@ import { SubmitHint } from '@/shared/components/forms/SubmitHint'
 import { Alert, AlertMessages } from '@/shared/components/ui/Alert'
 import { Button } from '@/shared/components/ui/Button'
 import { Input } from '@/shared/components/ui/Input'
+import { PlainModalContext } from '@/shared/components/ui/plain-modal'
 import { SplitDateInput } from '@/shared/components/ui/SplitDateInput'
 import { useMissingFields } from '@/shared/hooks/useMissingFields'
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard'
@@ -107,6 +108,8 @@ export function CustomerRegistrationForm({
     mode: 'onChange',
   })
   const createCustomer = useCreateCustomer()
+  // En el modal los botones van en tamaño normal, como en "Crear recompensa"
+  const buttonSize = useContext(PlainModalContext) ? undefined : 'lg'
 
   // Cancelar con datos cargados pregunta antes de descartarlos
   const { guard, dialog: unsavedDialog } = useUnsavedChangesGuard(isDirty)
@@ -321,7 +324,7 @@ export function CustomerRegistrationForm({
           <Button
             type="button"
             variant="secondary"
-            size="lg"
+            size={buttonSize}
             onClick={requestCancel}
             className="w-full sm:w-auto"
           >
@@ -331,7 +334,7 @@ export function CustomerRegistrationForm({
         <Button
           loading={createCustomer.isPending}
           type="submit"
-          size="lg"
+          size={buttonSize}
           disabled={createCustomer.isPending || missing.length > 0}
           aria-describedby={missing.length > 0 ? 'customer-missing' : undefined}
           className="w-full sm:w-auto"

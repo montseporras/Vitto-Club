@@ -3,7 +3,7 @@
 // devuelve, POST /usuarios. Al final se muestran las credenciales una sola vez.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, useEffect } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { EMPLOYEE_ROLES } from '@/domain/roles';
 import { toApiError } from '@/shared/api/ApiError';
 import { FormActions } from '@/shared/components/forms/FormActions';
@@ -14,7 +14,7 @@ import { Alert } from '@/shared/components/ui/Alert';
 import { Button } from '@/shared/components/ui/Button';
 import { Input } from '@/shared/components/ui/Input';
 import { useMissingFields } from '@/shared/hooks/useMissingFields';
-import { Select } from '@/shared/components/ui/Select';
+import { FilterSelect } from '@/shared/components/ui/FilterSelect';
 import { generatePassword } from '@/shared/lib/password';
 import {
   useCreateEmployee,
@@ -242,12 +242,19 @@ export function CreateEmployeeForm({
 
       <FormSection step={3} title="Acceso">
         <FormField id="role" label="Rol" error={errors.role?.message}>
-          <Select
-            id="role"
-            options={ROLE_OPTIONS}
-            aria-invalid={errors.role ? true : undefined}
-            aria-describedby={errors.role ? 'role-error' : undefined}
-            {...register('role')}
+          <Controller
+            control={control}
+            name="role"
+            render={({ field }) => (
+              <FilterSelect
+                id="role"
+                value={field.value}
+                options={ROLE_OPTIONS}
+                aria-invalid={errors.role ? true : undefined}
+                aria-describedby={errors.role ? 'role-error' : undefined}
+                onChange={field.onChange}
+              />
+            )}
           />
         </FormField>
 

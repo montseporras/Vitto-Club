@@ -82,6 +82,13 @@ export const modalStyles = {
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
   ].join(' '),
   body: 'overflow-y-auto px-5 py-6 sm:px-8',
+  // Modal blanco sin encabezado de color (el de "Crear recompensa")
+  plainOverlay: 'bg-[#2d180e]/50',
+  plainPanel:
+    'relative max-w-[600px] overflow-y-auto rounded-[22px] border-0 bg-white p-4 shadow-[0_30px_60px_-20px_rgba(45,24,14,0.55)]',
+  plainTitle: 'pr-10 font-heading text-lg font-bold lining-nums text-[#5a2a14]',
+  sectionTitle: 'mb-1 w-full border-b border-[#fbe6d4] pb-1 text-base font-bold text-[#7e3e20]',
+  footer: 'mt-4 flex flex-wrap justify-end gap-2 border-t border-[#fbe6d4] pt-3',
   // Cruz en la esquina, para diálogos sin encabezado naranja (ej. cerrar sesión)
   closeIcon: [
     'absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-full text-accent-800 transition-colors',

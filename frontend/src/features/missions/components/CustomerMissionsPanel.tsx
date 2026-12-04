@@ -1,6 +1,6 @@
 import type { ApiError } from '@/shared/api/ApiError'
 import { Alert, AlertMessages } from '@/shared/components/ui/Alert'
-import { Select } from '@/shared/components/ui/Select'
+import { FilterSelect } from '@/shared/components/ui/FilterSelect'
 import { StatusText } from '@/shared/components/feedback/StatusText'
 import { isoToDisplayDate } from '@/shared/lib/dates'
 import { addMonths, monthKeyInArgentina, monthLabel } from '../lib/mission-presentation'
@@ -59,13 +59,14 @@ export function CustomerMissionsPanel({
         <label className="sr-only" htmlFor="customer-missions-period">
           Meses anteriores
         </label>
-        <Select
+        <FilterSelect
           id="customer-missions-period"
           aria-label="Meses anteriores"
           value={period}
-          onChange={(event) => onPeriodChange(event.target.value)}
+          onChange={onPeriodChange}
           options={previousMonthOptions(currentMonth)}
-          className="h-9 w-auto min-w-36 py-1 text-xs"
+          className="w-44 shrink-0"
+          buttonClassName="h-9 text-xs"
         />
       </div>
 

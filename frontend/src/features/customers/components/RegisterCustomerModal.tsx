@@ -26,10 +26,12 @@ export function RegisterCustomerModal({ onClose, onCreated }: RegisterCustomerMo
   }, [requestClose])
 
   return (
-    <Modal title="Registrar cliente" onClose={requestClose} className="max-w-3xl">
+    <Modal title="Registrar cliente" onClose={requestClose} tone="plain">
       {unsavedDialog}
       <CustomerRegistrationForm
         onDirtyChange={setDirty}
+        // "Cancelar" pregunta antes de descartar: lo resuelve el formulario
+        onCancel={onClose}
         // El aviso de éxito se muestra en el listado, al cerrarse el modal
         showSuccess={false}
         onCreated={() => {
