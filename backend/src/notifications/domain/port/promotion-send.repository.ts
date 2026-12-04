@@ -16,10 +16,12 @@ export type NewPromotionSend = {
   // Solo los que ya salieron: la cuenta real al salir
   recipients: number | null;
   createdByEmployeeId: number;
+  // PROMO-CATALOGO: la promoción de la que sale
+  promotionId: number;
 };
 
 // BASE-5 (contrato S5 §8.4), US-15 y US-49: envíos de promociones (tabla promotion_sends) y sus destinatarios.
-// No hay catálogo de promociones: solo se guarda cada envío (S5-36).
+// Cada envío sale de una promoción del catálogo (PROMO-CATALOGO) y guarda una copia del asunto y el mensaje.
 export abstract class PromotionSendRepository {
   abstract create(data: NewPromotionSend): Promise<PromotionSendWithCreator>;
 

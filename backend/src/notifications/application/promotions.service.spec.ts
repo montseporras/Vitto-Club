@@ -2,6 +2,8 @@ import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { DomainError } from '../domain/errors/domain.error.js';
 import type { PromotionLevel, PromotionSendRecord, PromotionSendWithCreator } from '../domain/notification.js';
 import { PromotionSendRepository, type NewPromotionSend } from '../domain/port/promotion-send.repository.js';
+import { PromotionRepository } from '../domain/port/promotion.repository.js';
+import type { PromotionRecord } from '../domain/promotion-catalog.js';
 import { TransactionRunner } from '../domain/port/transaction-runner.js';
 import { BackgroundTasks } from './background-tasks.js';
 import { PromotionDispatchService } from './promotion-dispatch.service.js';
@@ -38,6 +40,7 @@ class FakePromotionRepository extends PromotionSendRepository {
       cancelledAt: null,
       recipients: data.recipients,
       createdByEmployeeId: data.createdByEmployeeId,
+      promotionId: data.promotionId,
       createdAt: new Date('2026-11-12T12:00:00.000Z'),
       createdBy: creator,
     };
@@ -87,6 +90,52 @@ class FakePromotionRepository extends PromotionSendRepository {
   }
 }
 
+// PROMO-CATALOGO: el catálogo, con la promoción 1 activa y la 2 inactiva
+class FakePromotionCatalog extends PromotionRepository {
+  readonly rows = new Map<number, PromotionRecord>(
+    ([[1, 'ACTIVE'], [2, 'INACTIVE']] as const).map(([id, status]) => [
+      id,
+      {
+        id,
+        title: `Promo ${id}`,
+        description: 'Descripción',
+        schedule: null,
+        status,
+        horizontalPhotoPublicId: null,
+        horizontalPhotoUrl: null,
+        verticalPhotoPublicId: null,
+        verticalPhotoUrl: null,
+        createdAt: new Date('2026-11-01T12:00:00.000Z'),
+        updatedAt: new Date('2026-11-01T12:00:00.000Z'),
+      },
+    ]),
+  );
+  async findAll() {
+    return [...this.rows.values()];
+  }
+  async findById(id: number) {
+    return this.rows.get(id) ?? null;
+  }
+  async lockById(id: number) {
+    return this.rows.get(id) ?? null;
+  }
+  create(): Promise<PromotionRecord> {
+    throw new Error('no se usa');
+  }
+  update(): Promise<PromotionRecord> {
+    throw new Error('no se usa');
+  }
+  updateStatus(): Promise<PromotionRecord> {
+    throw new Error('no se usa');
+  }
+  updatePhoto(): Promise<PromotionRecord> {
+    throw new Error('no se usa');
+  }
+  markDeleted(): Promise<void> {
+    throw new Error('no se usa');
+  }
+}
+
 class RecordingTransactionRunner extends TransactionRunner {
   depth = 0;
   async run<T>(fn: () => Promise<T>): Promise<T> {
@@ -120,7 +169,7 @@ function setup() {
   } as unknown as NotificationsService;
   const dispatcher = new PromotionDispatchService(notifications);
   const background = new BackgroundTasks();
-  const service = new PromotionsService(promotions, dispatcher, background, transactionRunner);
+  const service = new PromotionsService(promotions, new FakePromotionCatalog(), dispatcher, background, transactionRunner);
   const process = new PromotionsProcessService(promotions, dispatcher, transactionRunner);
   return {
     promotions,
@@ -146,7 +195,7 @@ function setup() {
 
 const now = new Date('2026-11-12T15:00:00.000Z');
 const actor = { employeeId: 3 };
-const input = { subject: '¡Pizza libre!', body: 'Hola {nombre}: viernes de pizza libre.' };
+const input = { promotionId: 1, subject: '¡Pizza libre!', body: 'Hola {nombre}: viernes de pizza libre.' };
 
 // --- create: ahora --------------------------------------------------------------------------------
 
@@ -463,5 +512,37 @@ describe('PromotionsProcessService.run (CA-15.6 y CA-49.3)', () => {
 
     expect(ctx.promotions.rows[0].recipients).toBe(6);
     expect(ctx.enviarCalls).toHaveLength(6);
+  });
+});
+
+// --- PROMO-CATALOGO: de qué promoción sale ----------------------------------------------------------
+
+describe('PromotionsService.create: la promoción de la que sale (PROMO-CATALOGO)', () => {
+  it('guarda el envío con su promoción', async () => {
+    const { service, promotions, background } = setup();
+
+    await service.create(input, actor, now);
+    await background.idle();
+
+    expect(promotions.rows[0].promotionId).toBe(1);
+  });
+
+  it('una promoción que no existe: 404, sin guardar ni mandar nada', async () => {
+    const { service, promotions, enviarCalls } = setup();
+
+    await expect(service.create({ ...input, promotionId: 99 }, actor, now)).rejects.toThrow(NotFoundException);
+    expect(promotions.rows).toEqual([]);
+    expect(enviarCalls).toEqual([]);
+  });
+
+  it('una promoción inactiva: 409 PROMOTION_NOT_ACTIVE, sin guardar ni mandar nada', async () => {
+    const { service, promotions, enviarCalls } = setup();
+
+    const error = await service.create({ ...input, promotionId: 2 }, actor, now).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({ code: 'PROMOTION_NOT_ACTIVE' });
+    expect(promotions.rows).toEqual([]);
+    expect(enviarCalls).toEqual([]);
   });
 });

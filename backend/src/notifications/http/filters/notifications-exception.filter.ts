@@ -1,5 +1,14 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { Request, Response } from 'express';
+import { InvalidImageException } from '../../../images/application/invalid-image.exception.js';
 import { DomainError } from '../../domain/errors/domain.error.js';
 
 const STATUS_NAMES: Record<number, string> = {
@@ -18,7 +27,10 @@ const STATUS_NAMES: Record<number, string> = {
 export class NotificationsExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(NotificationsExceptionFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(raised: unknown, host: ArgumentsHost) {
+    // PROMO-CATALOGO: una foto que pasa el límite de multer llega como 413; se responde 400 INVALID_IMAGE, como en
+    // la foto de la recompensa (S5 §3.5.1)
+    const exception = raised instanceof PayloadTooLargeException ? new InvalidImageException() : raised;
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();

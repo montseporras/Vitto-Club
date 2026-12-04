@@ -22,8 +22,7 @@ import { PromotionRecipientsQueryDto } from './dto/promotion-recipients-query.dt
 import { NotificationsExceptionFilter } from './filters/notifications-exception.filter.js';
 
 // US-15 y US-49 (contrato S5 §3.7): envío de promociones. Solo el Administrador (§4): el Cajero y el Cliente reciben 403
-// (RolesGuard global). Ya no existen `GET /customers/me/promociones` ni el ABM de `/promociones` (S5-36): esas rutas
-// responden 404.
+// (RolesGuard global). Desde PROMO-CATALOGO cada envío sale de una promoción creada (PromotionCatalogController).
 @Controller('promociones')
 @Roles('ADMIN')
 @UseFilters(NotificationsExceptionFilter)
@@ -45,7 +44,13 @@ export class PromotionsController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.promotions.create(
-      { subject: dto.subject, body: dto.body, level: dto.level ?? null, scheduledAt: dto.scheduledAt ?? null },
+      {
+        promotionId: dto.promotionId,
+        subject: dto.subject,
+        body: dto.body,
+        level: dto.level ?? null,
+        scheduledAt: dto.scheduledAt ?? null,
+      },
       { employeeId: user.employeeId as number },
     );
     if (result.kind === 'NOW') {

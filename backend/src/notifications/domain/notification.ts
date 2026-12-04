@@ -65,6 +65,8 @@ export type PromotionSendRecord = {
   cancelledAt: Date | null;
   recipients: number | null;
   createdByEmployeeId: number;
+  // PROMO-CATALOGO: la promoción de la que salió; null solo en los envíos anteriores al catálogo
+  promotionId: number | null;
   createdAt: Date;
 };
 
