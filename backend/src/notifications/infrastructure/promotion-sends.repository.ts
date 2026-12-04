@@ -20,6 +20,7 @@ const toRecord = (row: {
   cancelledAt: Date | null;
   recipients: number | null;
   createdByEmployeeId: number;
+  promotionId: number | null;
   createdAt: Date;
 }): PromotionSendRecord => ({
   ...row,
@@ -48,6 +49,7 @@ export class PromotionSendsPrismaRepository implements PromotionSendRepository {
         sentAt: data.sentAt,
         recipients: data.recipients,
         createdByEmployeeId: data.createdByEmployeeId,
+        promotionId: data.promotionId,
       },
       include: { createdBy: { select: CREATOR_SELECT } },
     });

@@ -8,6 +8,8 @@ export const notificationsKeys = {
   messages: () => [...notificationsKeys.all, 'messages'] as const,
   history: () => [...notificationsKeys.all, 'history'] as const,
   historyPage: (query: NotificationsQuery) => [...notificationsKeys.history(), query] as const,
+  // PROMO-CATALOGO: promociones del local
+  promotions: () => [...notificationsKeys.all, 'promotions'] as const,
   // US-15: envío de promociones
   scheduledPromotions: () => [...notificationsKeys.all, 'scheduled-promotions'] as const,
   promotionRecipients: (level: Level | null) =>

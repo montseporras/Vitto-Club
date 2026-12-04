@@ -922,7 +922,17 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
 
   await runScheduled(NOW);
 
-  // ----- Promociones: una enviada y una programada ------------------------------------------------
+  // ----- Promociones: las dos del local (PROMO-CATALOGO) y de ellas una enviada y una programada ---------
+  // La migración del catálogo ya carga "Pizza libre" y "Merienda buffet"; si no están (por ejemplo, se borraron), se crean
+  const promotionFor = async (title: string, description: string, schedule: string) =>
+    (await tx.promotion.findFirst({ where: { title, deletedAt: null } })) ??
+    (await tx.promotion.create({ data: { title, description, schedule } }));
+  const pizza = await promotionFor(
+    'Pizza libre', 'Comé todas las pizzas que quieras. Te esperamos todos los viernes.', 'Viernes de 20:00 a 23:30',
+  );
+  const merienda = await promotionFor(
+    'Merienda buffet', 'Dulces, salados y bebidas calientes para compartir. Todos los domingos.', 'Domingos de 16:00 a 19:00',
+  );
   const sentAt = daysAgo(1, 11);
   const recipients = customers.filter((c) => c.active && c.createdAt.getTime() < sentAt.getTime());
   const promo = {
@@ -930,7 +940,10 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
     body: 'Hola {nombre}: todos los viernes de 20:00 a 23:30, pizza libre para toda la mesa.',
   };
   const sent = await tx.promotionSend.create({
-    data: { ...promo, status: 'SENT', sentAt, recipients: recipients.length, createdByEmployeeId: admin.id, createdAt: sentAt },
+    data: {
+      ...promo, promotionId: pizza.id, status: 'SENT', sentAt, recipients: recipients.length,
+      createdByEmployeeId: admin.id, createdAt: sentAt,
+    },
   });
   for (const c of recipients) {
     await tx.notification.create({
@@ -945,7 +958,8 @@ async function run(tx: Tx, demoPassword: string): Promise<void> {
     data: {
       subject: 'Merienda buffet de los domingos',
       body: 'Hola {nombre}: los domingos de 16:00 a 19:00 te esperamos con la merienda buffet.',
-      status: 'SCHEDULED', scheduledAt: new Date(NOW.getTime() + days(20)), createdByEmployeeId: admin.id, createdAt: NOW,
+      promotionId: merienda.id, status: 'SCHEDULED', scheduledAt: new Date(NOW.getTime() + days(20)),
+      createdByEmployeeId: admin.id, createdAt: NOW,
     },
   });
 

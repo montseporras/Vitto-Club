@@ -1,13 +1,21 @@
-// Hooks del envío de promociones (US-15): conectan la tarjeta y el modal con promotions.api.ts.
+// Hooks del envío de promociones (US-15) y del catálogo de promociones del local (PROMO-CATALOGO): conectan la tarjeta y
+// los modales con promotions.api.ts.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Level } from '@/domain/levels'
-import type { SendPromotionDto } from '../types/promotions'
+import type { PromotionBody, PromotionPhotoKind, SendPromotionDto } from '../types/promotions'
 import { notificationsKeys } from './notifications.keys'
 import {
   cancelPromotionSend,
+  createPromotion,
+  deletePromotion,
+  deletePromotionPhoto,
+  getPromotions,
   getPromotionRecipients,
   getScheduledPromotions,
   sendPromotion,
+  setPromotionActive,
+  updatePromotion,
+  uploadPromotionPhoto,
 } from './promotions.api'
 
 // "Envíos programados" (§3.7.4)
@@ -47,3 +55,38 @@ export const useCancelPromotionSend = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: notificationsKeys.scheduledPromotions() }),
   })
 }
+
+// --- PROMO-CATALOGO ---
+
+// Las promociones del local, la más nueva primero
+export const usePromotions = () =>
+  useQuery({
+    queryKey: notificationsKeys.promotions(),
+    queryFn: getPromotions,
+  })
+
+// Cualquier cambio del catálogo vuelve a pedir la lista
+const useCatalogMutation = <TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSettled: () => qc.invalidateQueries({ queryKey: notificationsKeys.promotions() }),
+  })
+}
+
+// Crear (sin id) o editar (con id)
+export const useSavePromotion = () =>
+  useCatalogMutation(({ id, body }: { id?: number; body: PromotionBody }) =>
+    id === undefined ? createPromotion(body) : updatePromotion(id, body),
+  )
+
+export const useSetPromotionActive = () =>
+  useCatalogMutation(({ id, active }: { id: number; active: boolean }) => setPromotionActive(id, active))
+
+export const useDeletePromotion = () => useCatalogMutation((id: number) => deletePromotion(id))
+
+// Sube (con archivo) o quita (sin archivo) una de las dos fotos
+export const usePromotionPhoto = () =>
+  useCatalogMutation(({ id, kind, file }: { id: number; kind: PromotionPhotoKind; file: File | null }) =>
+    file ? uploadPromotionPhoto(id, kind, file) : deletePromotionPhoto(id, kind),
+  )

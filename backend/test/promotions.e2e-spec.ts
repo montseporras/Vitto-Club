@@ -84,6 +84,7 @@ describe('Promociones (e2e, US-15 y US-49)', () => {
   async function cleanDatabase() {
     await deleteNotifications(prisma);
     await prisma.promotionSend.deleteMany();
+    await prisma.promotion.deleteMany();
     await deletePointsMovements(prisma);
     await prisma.pointsLot.deleteMany();
     await prisma.customerPoints.deleteMany();
@@ -145,13 +146,20 @@ describe('Promociones (e2e, US-15 y US-49)', () => {
       await customer('oro', 'Olga', 800),
       await customer('baja', 'Baltasar', 1000, false),
     ]) as typeof ids;
+    // PROMO-CATALOGO: cada envío sale de una promoción activa
+    promotionId = (await prisma.promotion.create({ data: { title: 'Pizza libre', description: 'Todos los viernes.' } })).id;
     lastAuditId = (await prisma.auditLog.findFirst({ orderBy: { id: 'desc' } }))?.id ?? 0;
   });
   let documentCounter = 0;
+  let promotionId = 0;
 
   const newAuditRows = () => prisma.auditLog.findMany({ where: { id: { gt: lastAuditId } } });
+  // El body lleva la promoción del escenario, salvo que el test mande otra
   const post = (body: unknown, headers = admin) =>
-    request(app.getHttpServer()).post('/api/promociones/envios').set(headers).send(body as object);
+    request(app.getHttpServer())
+      .post('/api/promociones/envios')
+      .set(headers)
+      .send({ promotionId, ...(body as object) });
   const recipients = (query = '') => request(app.getHttpServer()).get(`/api/promociones/destinatarios${query}`).set(admin);
   const sentTo = () => email.sent.map((message) => message.to).sort();
   const futureIso = (days = 5) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
@@ -355,6 +363,7 @@ describe('Promociones (e2e, US-15 y US-49)', () => {
         sentAt: null,
         createdBy: { id: employeeId, firstName: 'Diego', lastName: 'Sosa' },
         createdAt: expect.any(String),
+        promotionId,
       });
       expect(Object.keys(response.body)).not.toContain('cancelledAt');
       expect(email.sent).toEqual([]);
@@ -437,9 +446,49 @@ describe('Promociones (e2e, US-15 y US-49)', () => {
     it('falta el asunto, el mensaje o hay un campo de más: 400', async () => {
       expect((await post({ body: input.body })).status).toBe(400);
       expect((await post({ subject: input.subject })).status).toBe(400);
-      const extra = await post({ ...input, promotionId: 3 });
+      const extra = await post({ ...input, image: 'x' });
       expect(extra.status).toBe(400);
-      expect(extra.body.message).toContain('property promotionId should not exist');
+      expect(extra.body.message).toContain('property image should not exist');
+    });
+
+    // PROMO-CATALOGO
+    it('sin promoción: 400 "Elegí la promoción que querés enviar."', async () => {
+      const response = await request(app.getHttpServer()).post('/api/promociones/envios').set(admin).send(input);
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toContain('Elegí la promoción que querés enviar.');
+      expect(await prisma.promotionSend.count()).toBe(0);
+    });
+
+    it('una promoción que no existe o se eliminó: 404, sin guardar ni mandar nada', async () => {
+      expect((await post({ ...input, promotionId: 999999 })).status).toBe(404);
+      await prisma.promotion.update({ where: { id: promotionId }, data: { deletedAt: new Date() } });
+
+      const response = await post(input);
+      await background.idle();
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe('No existe la promoción.');
+      expect(await prisma.promotionSend.count()).toBe(0);
+      expect(email.sent).toEqual([]);
+    });
+
+    it('una promoción inactiva: 409 PROMOTION_NOT_ACTIVE', async () => {
+      await prisma.promotion.update({ where: { id: promotionId }, data: { status: 'INACTIVE' } });
+
+      const response = await post(input);
+
+      expect(response.status).toBe(409);
+      expect(response.body.code).toBe('PROMOTION_NOT_ACTIVE');
+      expect(await prisma.promotionSend.count()).toBe(0);
+    });
+
+    it('el envío queda ligado a su promoción y la respuesta trae promotionId', async () => {
+      const response = await post({ ...input, scheduledAt: futureIso() });
+
+      expect(response.status).toBe(201);
+      expect(response.body.promotionId).toBe(promotionId);
+      expect((await prisma.promotionSend.findFirstOrThrow()).promotionId).toBe(promotionId);
     });
   });
 
@@ -631,10 +680,7 @@ describe('Promociones (e2e, US-15 y US-49)', () => {
     const cashier = { 'x-test-auth-role': 'CASHIER', 'x-test-account-id': '900', 'x-test-employee-id': '900' };
     const customer = { 'x-test-auth-role': 'CUSTOMER', 'x-test-account-id': '901', 'x-test-customer-id': '901' };
 
-    it('GET /customers/me/promociones y el ABM de /promociones responden 404', async () => {
-      expect((await request(app.getHttpServer()).get('/api/customers/me/promociones').set(customer)).status).toBe(404);
-      expect((await request(app.getHttpServer()).get('/api/promociones').set(admin)).status).toBe(404);
-      expect((await request(app.getHttpServer()).post('/api/promociones').set(admin).send(input)).status).toBe(404);
+    it('POST /promociones/:id/enviar no existe: 404', async () => {
       expect((await request(app.getHttpServer()).post('/api/promociones/1/enviar').set(admin)).status).toBe(404);
     });
 

@@ -138,6 +138,12 @@ enum PromotionSendStatus {
   CANCELLED
 }
 
+// PROMO-CATALOGO: whether the customer sees the promotion in the app
+enum PromotionStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum AuditActorType {
   EMPLOYEE
   SYSTEM
@@ -814,8 +820,9 @@ model Notification {
   @@map("notifications")
 }
 
-/// One send of a promotion (S5-36, S5-39). There is no table of promotions: only each send is
-/// stored. CHECK constraints written by hand in the migration:
+/// One send of a promotion (S5-39). Since PROMO-CATALOGO every send comes from a Promotion; the
+/// subject and body are a copy, so editing the promotion does not change past or scheduled sends.
+/// CHECK constraints written by hand in the migration:
 /// - level is BRONZE, SILVER or GOLD (null = every active customer)
 /// - SCHEDULED: scheduled_at and no sent_at; SENT: sent_at; CANCELLED: cancelled_at
 /// - cancelled_at only when status = CANCELLED
@@ -834,13 +841,43 @@ model PromotionSend {
   recipients          Int?
   createdByEmployeeId Int                 @map("created_by_employee_id")
   createdAt           DateTime            @default(now()) @map("created_at")
+  // PROMO-CATALOGO: the promotion it was sent from. null only in sends made before the catalog existed
+  promotionId         Int?                @map("promotion_id")
 
   createdBy     Employee       @relation(fields: [createdByEmployeeId], references: [id], onDelete: Restrict)
+  promotion     Promotion?     @relation(fields: [promotionId], references: [id], onDelete: Restrict)
   notifications Notification[]
 
   // Process of scheduled sends (US-15)
   @@index([status, scheduledAt])
+  @@index([promotionId])
   @@map("promotion_sends")
+}
+
+/// PROMO-CATALOGO: promotions of the restaurant. The active ones are shown to the customer in the
+/// app (carousel on Home with the horizontal photo, detail with the vertical one) and every email of
+/// a promotion is sent from one of them. Purely informative: they never change points. Deleting is
+/// logical (deleted_at), so past sends keep pointing to their promotion. Not audited.
+model Promotion {
+  id                      Int             @id @default(autoincrement())
+  title                   String          @db.VarChar(60)
+  description             String          @db.VarChar(300)
+  // Free text, e.g. "Viernes de 20:00 a 23:30". null = not shown
+  schedule                String?         @db.VarChar(80)
+  status                  PromotionStatus @default(ACTIVE)
+  // Photos in Cloudinary with public delivery (the url is its secure_url), like rewards
+  horizontalPhotoPublicId String?         @map("horizontal_photo_public_id") @db.VarChar(255)
+  horizontalPhotoUrl      String?         @map("horizontal_photo_url") @db.VarChar(500)
+  verticalPhotoPublicId   String?         @map("vertical_photo_public_id") @db.VarChar(255)
+  verticalPhotoUrl        String?         @map("vertical_photo_url") @db.VarChar(500)
+  createdAt               DateTime        @default(now()) @map("created_at")
+  updatedAt               DateTime        @updatedAt @map("updated_at")
+  deletedAt               DateTime?       @map("deleted_at")
+
+  sends PromotionSend[]
+
+  @@index([deletedAt, status])
+  @@map("promotions")
 }
 
 // =====================================================================

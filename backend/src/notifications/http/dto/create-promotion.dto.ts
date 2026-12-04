@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
 import {
   BODY_REQUIRED,
   BODY_TOO_LONG,
@@ -8,12 +8,19 @@ import {
   SUBJECT_TOO_LONG,
 } from '../../domain/notification-messages.js';
 import { PROMOTION_LEVELS, type PromotionLevel } from '../../domain/notification.js';
+import { PROMOTION_ID_REQUIRED } from '../../domain/promotion-catalog.js';
 import { PROMOTION_LEVEL_INVALID, SCHEDULED_AT_INVALID } from '../../domain/promotions.js';
 
 // POST /promociones/envios (contrato S5 §3.7.3): `{ subject, body, level, scheduledAt }`. Los mensajes son los del
 // contrato. Un asunto o mensaje solo con espacios cuenta como vacío. Que `scheduledAt` sea una fecha y hora válidas y
 // futuras, y que el texto solo use {nombre}, lo valida el dominio (con el campo en `details`).
+// PROMO-CATALOGO: `promotionId` es obligatorio: todo correo de promoción sale de una promoción creada. El asunto y el
+// mensaje vienen precargados con su título y descripción, pero el Administrador los puede cambiar antes de mandar.
 export class CreatePromotionDto {
+  @IsInt({ message: PROMOTION_ID_REQUIRED })
+  @Min(1, { message: PROMOTION_ID_REQUIRED })
+  promotionId!: number;
+
   @IsString({ message: SUBJECT_REQUIRED })
   @Matches(/\S/, { message: SUBJECT_REQUIRED })
   @MaxLength(MAX_SUBJECT_LENGTH, { message: SUBJECT_TOO_LONG })

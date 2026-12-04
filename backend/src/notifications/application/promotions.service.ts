@@ -1,7 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { PromotionLevel, PromotionSendWithCreator } from '../domain/notification.js';
 import { PromotionSendRepository } from '../domain/port/promotion-send.repository.js';
+import { PromotionRepository } from '../domain/port/promotion.repository.js';
 import { TransactionRunner } from '../domain/port/transaction-runner.js';
+import { PROMOTION_NOT_ACTIVE, PROMOTION_NOT_ACTIVE_MESSAGE, PROMOTION_NOT_FOUND } from '../domain/promotion-catalog.js';
 import {
   parseScheduledAt,
   PROMOTION_SEND_NOT_CANCELLABLE_MESSAGE,
@@ -15,6 +17,8 @@ import { PromotionDispatchService } from './promotion-dispatch.service.js';
 export const PROMOTION_SEND_NOT_CANCELLABLE = 'PROMOTION_SEND_NOT_CANCELLABLE';
 
 export type CreatePromotionInput = {
+  // PROMO-CATALOGO: la promoción de la que sale. Tiene que existir y estar activa
+  promotionId: number;
   subject: string;
   body: string;
   // null o sin valor = todos los clientes activos
@@ -33,13 +37,14 @@ export type CreatePromotionResult =
   // Programado: 201 PromotionSend
   | { kind: 'SCHEDULED'; send: PromotionSendView };
 
-// US-15 (contrato S5 §3.7): enviar una promoción ahora o programarla, ver los programados y cancelarlos. Una promoción NO
-// se guarda como catálogo (S5-36): solo queda el envío. No se audita (S5-28): los envíos quedan en el historial de
-// notificaciones.
+// US-15 (contrato S5 §3.7): enviar una promoción ahora o programarla, ver los programados y cancelarlos. Desde
+// PROMO-CATALOGO, cada envío sale de una promoción creada y activa; el asunto y el mensaje son una copia que el
+// Administrador puede retocar. No se audita (S5-28): los envíos quedan en el historial de notificaciones.
 @Injectable()
 export class PromotionsService {
   constructor(
     private readonly promotions: PromotionSendRepository,
+    private readonly catalog: PromotionRepository,
     private readonly dispatcher: PromotionDispatchService,
     private readonly background: BackgroundTasks,
     private readonly transactionRunner: TransactionRunner,
@@ -56,6 +61,7 @@ export class PromotionsService {
     actor: { employeeId: number },
     now: Date = new Date(),
   ): Promise<CreatePromotionResult> {
+    await this.assertSendable(input.promotionId);
     validatePromotionVariables(input.subject, input.body);
     const scheduledAt = parseScheduledAt(input.scheduledAt, now);
     const level = input.level ?? null;
@@ -71,6 +77,7 @@ export class PromotionsService {
         sentAt: null,
         recipients: null,
         createdByEmployeeId: actor.employeeId,
+        promotionId: input.promotionId,
       });
       return { kind: 'SCHEDULED', send: { ...send, recipients: await this.promotions.countRecipients(level) } };
     }
@@ -87,6 +94,7 @@ export class PromotionsService {
       sentAt: now,
       recipients: customerIds.length,
       createdByEmployeeId: actor.employeeId,
+      promotionId: input.promotionId,
     });
     this.background.run(() => this.dispatcher.dispatch(send, customerIds));
     return { kind: 'NOW', id: send.id, queued: customerIds.length };
@@ -124,5 +132,14 @@ export class PromotionsService {
       return await this.promotions.markCancelled(id, now);
     });
     return { ...cancelled, recipients: await this.promotions.countRecipients(cancelled.level) };
+  }
+
+  // PROMO-CATALOGO: 404 si la promoción no existe o se eliminó; 409 PROMOTION_NOT_ACTIVE si está inactiva
+  private async assertSendable(promotionId: number): Promise<void> {
+    const promotion = await this.catalog.findById(promotionId);
+    if (!promotion) throw new NotFoundException(PROMOTION_NOT_FOUND);
+    if (promotion.status !== 'ACTIVE') {
+      throw new ConflictException({ message: PROMOTION_NOT_ACTIVE_MESSAGE, code: PROMOTION_NOT_ACTIVE });
+    }
   }
 }

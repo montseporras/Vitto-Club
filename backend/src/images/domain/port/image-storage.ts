@@ -2,8 +2,8 @@
 // adaptadores: el de Cloudinary y uno falso (IMAGES_STORAGE_ENABLED=false, que es lo que usan el
 // desarrollo sin cuenta y los e2e).
 
-// Carpetas de Cloudinary (§3.5.1)
-export const IMAGE_FOLDERS = ['vitto-club/rewards', 'vitto-club/customers'] as const;
+// Carpetas de Cloudinary (§3.5.1). PROMO-CATALOGO suma la de las fotos de las promociones
+export const IMAGE_FOLDERS = ['vitto-club/rewards', 'vitto-club/customers', 'vitto-club/promotions'] as const;
 export type ImageFolder = (typeof IMAGE_FOLDERS)[number];
 
 // PUBLIC: entrega pública (recompensas). AUTHENTICATED: solo con URL firmada (fotos de perfil, S5-23)
