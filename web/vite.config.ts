@@ -35,7 +35,8 @@ function seo(siteUrl: string): Plugin {
           .replaceAll('__SEO_DESCRIPTION__', SEO_DESCRIPTION)
           .replaceAll('__NOSCRIPT__', buildNoscriptHtml(siteUrl))
         // Los datos del restaurante van solo en la landing, no en la página 404
-        if (!ctx.filename.endsWith('index.html')) return out
+        // (en desarrollo, "/" llega como la carpeta y no como index.html: por eso se mira la 404)
+        if (ctx.filename.endsWith('404.html')) return out
         return {
           html: out,
           tags: [
