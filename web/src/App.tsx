@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Club, ClubClosing, Opinion } from '@/components/Club'
 import { Featured, Gallery, GalleryStrip, Lightbox, Spaces } from '@/components/Gallery'
 import { Events } from '@/components/Events'
+import { FaqLink, FaqModal } from '@/components/Faq'
 import { FloatingClubButton, Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { Hero, Ticker } from '@/components/Hero'
@@ -36,6 +37,8 @@ export function App() {
   /** Ventana "¿Qué necesitás?": reservar o consultar (botones de WhatsApp fuera del navbar). */
   const [contactOpen, setContactOpen] = useState(false)
   const [clubModal, setClubModal] = useState<ClubModalState>(null)
+  /** Panel de preguntas frecuentes (link del final de la página). */
+  const [faqOpen, setFaqOpen] = useState(false)
   /** Visor de fotos en grande: el grupo de fotos que se abrió y cuál se ve. */
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; index: number } | null>(null)
   const openLightbox = useCallback((items: LightboxItem[], index: number) => setLightbox({ items, index }), [])
@@ -74,7 +77,7 @@ export function App() {
   }, [])
 
   const status = openStatus(now)
-  const anyModal = menuOpen || reserveOpen || contactOpen || clubModal !== null
+  const anyModal = menuOpen || reserveOpen || contactOpen || faqOpen || clubModal !== null
   const floatVisible = wide && showFloat && SITE.showFloatingClubButton
 
   return (
@@ -122,6 +125,7 @@ export function App() {
           <Club onClub={openClub} />
           <Opinion />
           <ClubClosing onClub={openClub} />
+          <FaqLink onOpen={() => setFaqOpen(true)} />
         </main>
       </LightboxContext.Provider>
       <Footer onContact={openContact} onClub={openClub} />
@@ -143,6 +147,7 @@ export function App() {
           onClose={() => setContactOpen(false)}
         />
       )}
+      {faqOpen && <FaqModal sm={sm} onClose={() => setFaqOpen(false)} />}
       <ReserveModal sm={sm} open={reserveOpen} now={now} onClose={() => setReserveOpen(false)} />
     </>
   )

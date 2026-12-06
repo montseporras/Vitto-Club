@@ -11,6 +11,13 @@ export const CONTACT = {
   reviewUrl: 'https://g.page/r/CZQXQBIrMWaEEBM/review',
   /** Cómo llegar (link compartido de Google Maps). */
   directionsUrl: 'https://share.google/rZ1LeVyxzQ2dv45V3',
+  /** Ficha del restaurante en Google Maps (link compartido por La Vitto). */
+  placeUrl: 'https://maps.app.goo.gl/aLhQQnW8bRTBwMuc9',
+  /** Plus Code de Google Maps y código postal del local. */
+  plusCode: 'XPVQ+GC La Granja, Córdoba',
+  postalCode: 'X5115',
+  /** Coordenadas del marcador de la ficha de Google Maps. */
+  geo: { latitude: -31.006164, longitude: -64.2614266 },
   mapSearchUrl:
     'https://www.google.com/maps/search/?api=1&query=La+Vitto+Comidas+y+Caf%C3%A9+La+Granja+C%C3%B3rdoba',
 } as const

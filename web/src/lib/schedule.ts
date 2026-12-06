@@ -63,7 +63,29 @@ export function reservationTimeError(iso: string, minute: number, now: number): 
   return null
 }
 
-export type OpenStatus = { open: boolean; title: string; detail: string }
+/**
+ * Horarios de toda la semana en una oración, agrupando los días seguidos con el mismo horario
+ * ("Martes a viernes, de 9:00 a 15:00 y de 18:30 a 24:00. Sábado, …"). Lo usan las preguntas frecuentes.
+ */
+export function weeklyHoursText(): string {
+  const label = (d: number) => DAY_NAMES[d][0].toUpperCase() + DAY_NAMES[d].slice(1)
+  const text = (d: number) =>
+    SCHEDULE[d].length
+      ? SCHEDULE[d].map(([a, b]) => `de ${formatMinutes(a)} a ${b >= 1440 ? '24:00' : formatMinutes(b)}`).join(' y ')
+      : 'cerrado'
+  const order = [1, 2, 3, 4, 5, 6, 0]
+  const groups: { from: number; to: number; hours: string }[] = []
+  for (const d of order) {
+    const last = groups[groups.length - 1]
+    if (last && last.hours === text(d)) last.to = d
+    else groups.push({ from: d, to: d, hours: text(d) })
+  }
+  return groups
+    .map((g) => `${g.from === g.to ? label(g.from) : `${label(g.from)} a ${DAY_NAMES[g.to]}`}, ${g.hours}.`)
+    .join(' ')
+}
+
+export type OpenStatus ={ open: boolean; title: string; detail: string }
 
 export function openStatus(now: number): OpenStatus {
   const { day, minute } = argentinaNow(now)

@@ -169,7 +169,7 @@ export const PROPOSALS: { key: PhotoK; alt: string; when: string; title: string;
   {
     key: 'paraLlevar',
     alt: 'Lomito con papas fritas en su caja para llevar',
-    when: 'Todos los días',
+    when: 'Martes a domingo',
     title: 'Para llevar',
     body: 'Viandas y platos de la carta para retirar en el mostrador.',
   },
@@ -409,4 +409,4 @@ export const EVENT_PHOTOS: { key: PhotoK; caption: string }[] = [
   { key: 'evento10', caption: 'Pollo relleno con puré y vegetales' },
 ]
 
-export const PAYMENT_METHODS = ['Efectivo', 'QR', 'Transferencia', 'Débito y crédito']
+export const PAYMENT_METHODS = ['Efectivo', 'QR', 'Transferencia', 'Débito']
