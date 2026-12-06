@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SITE } from '@/config/site'
 import { DISHES, GALLERY, STRIP_A, STRIP_B } from '@/data/content'
 import { large, photo } from '@/data/photos'
-import { useEscape, useMotion } from '@/lib/hooks'
+import { EASE } from '@/lib/animations'
+import { useEscape, useMotion, useViewport } from '@/lib/hooks'
 import { useLightbox, zoomProps, type LightboxItem } from '@/lib/lightbox'
 import { twoDigits } from '@/lib/format'
 import { PhotoFill } from './ui'
@@ -187,55 +188,82 @@ const arrowBtn =
 /**
  * Galería "Así se vive La Vitto": un carrusel de fotos de la comunidad, de a una por vez, que pasa sola
  * cada 5 segundos (pedido de Denise), con puntos y flechas como el de eventos. Cada foto se ve entera,
- * vertical u horizontal: lo que sobra del marco lo llena la misma foto, desenfocada. Tocarla la abre en
- * grande. Se frena mientras la persona lo usa y si pidió menos movimiento.
+ * vertical u horizontal (ver GalleryCarousel). Tocarla la abre en grande. Se frena mientras la persona lo
+ * usa y si pidió menos movimiento. En compu (desde 1080 px) la pantalla se divide en dos: los textos y el
+ * link a Instagram a la izquierda y el carrusel al costado; más angosto, el carrusel va debajo.
  */
 export function Gallery() {
   const openLightbox = useLightbox()
+  const { wide } = useViewport()
   const onOpen = (i: number) => openLightbox(GALLERY_ITEMS, i)
+  const texts = (
+    <>
+      <span data-anim="reveal" className="kicker">
+        06 — Comunidad La Vitto
+      </span>
+      <h2 data-anim="reveal" data-delay="100" className="h2">
+        Así se vive <span className="text-terra italic">La Vitto.</span>
+      </h2>
+      <p data-anim="reveal" data-delay="150" className="m-0 text-lg text-pretty text-muted-2">
+        Ellos ya nos visitaron. <strong className="text-ink">¿Y vos, qué estás esperando para conocernos?</strong>
+      </p>
+      <p data-anim="reveal" data-delay="200" className="m-0 text-[15px] leading-[1.6] text-pretty text-muted-3">
+        Estas son algunas fotos de la comunidad La Vitto y de nuestro equipo. Nos encanta sacarles fotos: casi todas las
+        subimos a Instagram, así que si querés verlas completas, pasá por ahí. ¡Y cuando vengas, etiquetanos!
+      </p>
+    </>
+  )
   return (
     <section id="galeria" className="wrap scroll-mt-[70px] pt-[clamp(80px,10vw,140px)] pb-10">
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
-        <div className="flex max-w-[640px] flex-col gap-5">
-          <span data-anim="reveal" className="kicker">
-            06 — Comunidad La Vitto
-          </span>
-          <h2 data-anim="reveal" data-delay="100" className="h2">
-            Así se vive <span className="text-terra italic">La Vitto.</span>
-          </h2>
-          <p data-anim="reveal" data-delay="150" className="m-0 text-lg text-pretty text-muted-2">
-            Ellos ya nos visitaron. <strong className="text-ink">¿Y vos, qué estás esperando para conocernos?</strong>
-          </p>
-          <p data-anim="reveal" data-delay="200" className="m-0 text-[15px] leading-[1.6] text-pretty text-muted-3">
-            Estas son algunas fotos de la comunidad La Vitto y de nuestro equipo. Nos encanta sacarles fotos: casi todas
-            las subimos a Instagram, así que si querés verlas completas, pasá por ahí. ¡Y cuando vengas, etiquetanos!
-          </p>
+      {wide ? (
+        <div className="grid grid-cols-2 items-center gap-[clamp(40px,5vw,80px)]">
+          <div className="flex flex-col gap-5">
+            {texts}
+            <div className="flex">
+              <InstagramLink />
+            </div>
+          </div>
+          <GalleryCarousel onOpen={onOpen} />
         </div>
-        <InstagramLink />
-      </div>
-      <GalleryCarousel onOpen={onOpen} />
+      ) : (
+        <>
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
+            <div className="flex max-w-[640px] flex-col gap-5">{texts}</div>
+            <InstagramLink />
+          </div>
+          <GalleryCarousel onOpen={onOpen} />
+        </>
+      )}
     </section>
   )
 }
 
+/** Alto máximo del marco del carrusel de la galería en escritorio: entre 420 y 640 px (64 % del alto). */
+const galleryFrameMaxH = () => Math.min(640, Math.max(420, window.innerHeight * 0.64))
+
+/**
+ * En celular, una foto por vez a todo el ancho, que se desliza con el dedo; lo que sobra del marco lo
+ * llena la misma foto, desenfocada. En escritorio (pedido de Denise), el marco toma la forma de cada
+ * foto: el marco se acomoda, con una transición, cada vez que cambia la foto.
+ */
 function GalleryCarousel({ onOpen }: { onOpen: (i: number) => void }) {
   const rail = useRef<HTMLDivElement>(null)
   const motion = useMotion()
+  const { sm } = useViewport()
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const total = GALLERY.length
 
-  // La foto que se ve ahora, según dónde quedó el desplazamiento (con el dedo puede haber cambiado)
+  // La foto que se ve ahora. En celular sale de dónde quedó el desplazamiento (con el dedo puede cambiar)
   const current = () => {
     const el = rail.current
-    return el && el.clientWidth > 0 ? Math.round(el.scrollLeft / el.clientWidth) : index
+    return sm && el && el.clientWidth > 0 ? Math.round(el.scrollLeft / el.clientWidth) : index
   }
   const goTo = (i: number) => {
-    const el = rail.current
-    if (!el) return
     const target = (i + total) % total
     setIndex(target)
-    el.scrollTo({ left: target * el.clientWidth, behavior: 'smooth' })
+    const el = rail.current
+    if (sm && el) el.scrollTo({ left: target * el.clientWidth, behavior: 'smooth' })
   }
   const step = (dir: number) => goTo(current() + dir)
 
@@ -243,13 +271,41 @@ function GalleryCarousel({ onOpen }: { onOpen: (i: number) => void }) {
     if (!motion || paused) return
     const id = setInterval(() => {
       const el = rail.current
+      if (!sm) {
+        setIndex((i) => (i + 1) % total)
+        return
+      }
       if (!el || el.clientWidth === 0) return
       const next = (Math.round(el.scrollLeft / el.clientWidth) + 1) % total
       setIndex(next)
       el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' })
     }, GALLERY_AUTO_MS)
     return () => clearInterval(id)
-  }, [motion, paused, total])
+  }, [motion, paused, total, sm])
+
+  const shown = GALLERY[index]
+
+  // Escritorio: el marco tiene la forma de la foto. Usa el alto máximo y, si así no entra a lo ancho de
+  // su lugar (por ejemplo, una foto horizontal en la columna de la derecha), se achica entero, sin recortar.
+  const box = useRef<HTMLDivElement>(null)
+  const [boxW, setBoxW] = useState(0)
+  useEffect(() => {
+    const el = box.current
+    if (sm || !el) return
+    const measure = () => setBoxW(el.clientWidth)
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    window.addEventListener('resize', measure)
+    const first = setTimeout(measure, 0)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+      clearTimeout(first)
+    }
+  }, [sm])
+  const maxH = galleryFrameMaxH()
+  const frameW = Math.min(boxW || Infinity, maxH * shown.ratio)
+  const frame = { w: Math.round(frameW), h: Math.round(frameW / shown.ratio) }
 
   return (
     <div
@@ -263,38 +319,65 @@ function GalleryCarousel({ onOpen }: { onOpen: (i: number) => void }) {
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
     >
-      <div
-        ref={rail}
-        onScroll={() => setIndex(current())}
-        role="region"
-        aria-roledescription="carrusel"
-        aria-label="Fotos de la comunidad La Vitto"
-        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-[28px]"
-      >
-        {GALLERY.map((g, i) => (
+      {sm ? (
+        <div
+          ref={rail}
+          onScroll={() => setIndex(current())}
+          role="region"
+          aria-roledescription="carrusel"
+          aria-label="Fotos de la comunidad La Vitto"
+          className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-[28px]"
+        >
+          {GALLERY.map((g, i) => (
+            <figure
+              key={g.key}
+              aria-roledescription="foto"
+              className="relative m-0 aspect-[4/5] flex-[0_0_100%] cursor-zoom-in snap-start snap-always overflow-hidden bg-brown"
+              {...tileProps(`Ver foto ${i + 1} de ${total}: ${g.caption}`, () => onOpen(i))}
+            >
+              {/* Fondo: la misma foto desenfocada, para que la foto entera no quede con bandas vacías */}
+              <img
+                src={photo(g.key).src}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className="absolute inset-0 block h-full w-full scale-110 object-cover opacity-60 blur-2xl"
+              />
+              <img
+                src={photo(g.key).src}
+                alt={g.caption}
+                loading="lazy"
+                className="relative block h-full w-full object-contain"
+              />
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <div
+          ref={box}
+          role="region"
+          aria-roledescription="carrusel"
+          aria-label="Fotos de la comunidad La Vitto"
+          className="flex justify-center"
+        >
           <figure
-            key={g.key}
-            aria-roledescription="foto"
-            className="relative m-0 aspect-[4/5] flex-[0_0_100%] cursor-zoom-in snap-start snap-always overflow-hidden bg-brown min-[720px]:aspect-auto min-[720px]:h-[clamp(420px,64vh,640px)]"
-            {...tileProps(`Ver foto ${i + 1} de ${total}: ${g.caption}`, () => onOpen(i))}
+            className="relative m-0 cursor-zoom-in overflow-hidden rounded-[28px] bg-placeholder"
+            style={{ width: frame.w, height: frame.h, transition: `width .6s ${EASE}, height .6s ${EASE}` }}
+            {...tileProps(`Ver foto ${index + 1} de ${total}: ${shown.caption}`, () => onOpen(index))}
           >
-            {/* Fondo: la misma foto desenfocada, para que la foto entera no quede con bandas vacías */}
-            <img
-              src={photo(g.key).src}
-              alt=""
-              aria-hidden
-              loading="lazy"
-              className="absolute inset-0 block h-full w-full scale-110 object-cover opacity-60 blur-2xl"
-            />
-            <img
-              src={photo(g.key).src}
-              alt={g.caption}
-              loading="lazy"
-              className="relative block h-full w-full object-contain"
-            />
+            {GALLERY.map((g, i) => (
+              <img
+                key={g.key}
+                src={photo(g.key).src}
+                alt={i === index ? g.caption : ''}
+                aria-hidden={i !== index || undefined}
+                className="absolute inset-0 block h-full w-full object-cover"
+                style={{ opacity: i === index ? 1 : 0, transition: 'opacity .6s ease' }}
+              />
+            ))}
           </figure>
-        ))}
-      </div>
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
