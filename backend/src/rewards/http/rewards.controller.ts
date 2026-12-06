@@ -27,13 +27,18 @@ import {
 } from '../../audit/domain/audit-entries.js';
 import { CurrentUser } from '../../shared/security/current-user.decorator.js';
 import type { CurrentUserData } from '../../shared/security/current-user-data.js';
+import { Public } from '../../shared/security/public.decorator.js';
 import { Roles } from '../../shared/security/roles.decorator.js';
 import { toArgentinaDateString } from '../../shared/time/argentina-date.js';
 import { RewardsService } from '../application/rewards.service.js';
 import { CreateRewardDto } from './dto/create-reward.dto.js';
 import { ListRewardsQueryDto } from './dto/list-rewards-query.dto.js';
 import { UpdateRewardDto } from './dto/update-reward.dto.js';
-import { RewardResponseDto, type AvailableRewardResponse } from './dto/reward-response.dto.js';
+import {
+  RewardResponseDto,
+  type AvailableRewardResponse,
+  type PublicRewardResponse,
+} from './dto/reward-response.dto.js';
 import { RewardsExceptionFilter } from './filters/rewards-exception.filter.js';
 
 // §3.2 y matriz de §4: /recompensas es del Administrador (CA-34.8); /disponibles (US-40) es de
@@ -46,6 +51,15 @@ export class RewardsController {
     private readonly rewardsService: RewardsService,
     private readonly auditService: AuditService,
   ) {}
+
+  // GET /api/recompensas/publicas -> landing de La Vitto (decisión de Denise; no está en el contrato).
+  // Sin iniciar sesión: las últimas 6 creadas que se pueden canjear, con nombre, descripción, puntos y foto.
+  @Get('publicas')
+  @Public()
+  async findPublic(): Promise<PublicRewardResponse[]> {
+    const rewards = await this.rewardsService.findPublic(new Date());
+    return rewards.map((reward) => RewardResponseDto.publicFromDomain(reward));
+  }
 
   // GET /api/recompensas/disponibles -> US-40, §3.5.2. Administrador y Cajero (matriz §4): para el
   // bloque "Recompensas a las que puede acceder" del panel del cliente en Caja.
