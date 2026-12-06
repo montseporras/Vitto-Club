@@ -1,0 +1,208 @@
+@import 'tailwindcss';
+
+/* Identidad visual de La Vitto (PROMPT_CLAUDE_CODE.md §1) */
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+
+  /* Los tamaños con nombre (text-sm, text-lg…) no traen interlineado propio: como en el prototipo,
+     queda el normal salvo que se indique leading-* */
+  --text-xs--line-height: normal;
+  --text-sm--line-height: normal;
+  --text-base--line-height: normal;
+  --text-lg--line-height: normal;
+  --text-xl--line-height: normal;
+  --text-2xl--line-height: normal;
+
+  --color-cream: #fdf5ec;
+  --color-ink: #2b1a10;
+  --color-terra: #a94f27;
+  --color-terra-dark: #8e3e1c;
+  --color-terra-deep: #7e3517;
+  --color-orange: #e8913f;
+  --color-peach: #f2a877;
+  --color-peach-pale: #f2c9a8;
+  --color-gold: #ffd27a;
+  --color-brown: #2b160b;
+  --color-brown-deep: #1e0e06;
+  --color-brown-mid: #3a1d10;
+  --color-sand: #f7e8d8;
+  --color-placeholder: #f2e1cf;
+  --color-line: #ebd9c6;
+  --color-line-2: #e3cdb8;
+  --color-line-3: #dcc6b2;
+  --color-line-4: #cdb39b;
+  --color-muted-1: #4a3426;
+  --color-muted-2: #5a4232;
+  --color-muted-3: #6a5242;
+  --color-muted-4: #7a6255;
+  --color-on-dark-1: #ead3bf;
+  --color-on-dark-2: #d9bfaa;
+  --color-on-dark-3: #b99a84;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Interlineado del navegador, como el prototipo (Tailwind trae 1.5 por defecto) */
+    line-height: normal;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  /*
+   * Párrafos justificados en toda la página (pedido de Denise): ocupan todo el ancho y no quedan con los
+   * renglones cortados de forma despareja. Los guiones (en castellano, por el lang="es" del html) evitan
+   * los espacios grandes entre palabras en columnas angostas. A los textos largos que no son <p> se les
+   * pone la clase .justify. Los títulos no se tocan.
+   */
+  p,
+  blockquote,
+  .justify {
+    text-align: justify;
+    hyphens: auto;
+  }
+  ::selection {
+    background: var(--color-peach-pale);
+  }
+  a {
+    color: var(--color-terra);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--color-terra-deep);
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font-family: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  button,
+  a,
+  article,
+  figure {
+    transition-property: transform, background, color, box-shadow, border-color, padding;
+  }
+  button:active,
+  a:active,
+  article:active,
+  figure:active {
+    transform: scale(0.97);
+  }
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--color-orange);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /*
+   * Contenedor a todo el ancho, con un margen del 4% a cada lado (mínimo 16 px). Cambio pedido por
+   * Denise el 05/12 con una captura: el prototipo usaba una columna de 1360 px centrada.
+   */
+  .wrap {
+    margin-inline: auto;
+    padding-inline: max(16px, 4vw);
+  }
+  /* Etiqueta de sección (kicker) */
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-terra);
+  }
+  .kicker-line {
+    width: 28px;
+    height: 2px;
+    background: var(--color-orange);
+    flex: none;
+  }
+  /* Título de sección */
+  .h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 600;
+    font-size: clamp(38px, 4.8vw, 72px);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+  }
+  /* Degradado animado de los botones del club */
+  .shimmer {
+    background: linear-gradient(90deg, #a94f27 0%, #e8913f 25%, #a94f27 50%, #e8913f 75%, #a94f27 100%);
+    background-size: 200% 100%;
+    color: #fff;
+  }
+  /* Título de columna (Horarios, Medios de pago…) */
+  .col-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-terra-dark);
+    border-bottom: 2px solid var(--color-ink);
+    padding-bottom: 8px;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  /*
+   * Fila deslizable en celular (menos de 720 px): las tarjetas que en escritorio van en grilla se ponen
+   * una al lado de la otra y se pasan con el dedo, asomando la siguiente. La fila llega hasta los bordes
+   * de la pantalla. En el contenedor va .rail-sm, y en cada tarjeta, .rail-item.
+   */
+  @media (max-width: 719px) {
+    .rail-sm {
+      display: flex !important;
+      gap: 12px !important;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: max(16px, 4vw);
+      margin-inline: calc(-1 * max(16px, 4vw));
+      padding-inline: max(16px, 4vw);
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .rail-sm::-webkit-scrollbar {
+      display: none;
+    }
+    .rail-item {
+      flex: 0 0 84%;
+      scroll-snap-align: start;
+    }
+    /* Variante de a una por vez: cada tarjeta ocupa todo el ancho y no asoma la siguiente */
+    .rail-sm.rail-full {
+      gap: 16px !important;
+      margin-inline: 0;
+      padding-inline: 0;
+      scroll-padding-inline: 0;
+    }
+    .rail-full .rail-item {
+      flex-basis: 100%;
+      scroll-snap-stop: always;
+    }
+  }
+}
