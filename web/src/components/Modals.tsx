@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import logoCream from '@/assets/logo-crema.png'
+import logoCream from '@/assets/logo-crema.webp'
 import { SITE } from '@/config/site'
 import type { Reward } from '@/data/rewards'
+import { trackEvent } from '@/lib/analytics'
 import { isoToDmy, pointsLabel } from '@/lib/format'
 import { useEscape } from '@/lib/hooks'
 import { argentinaNow, DAY_NAMES, formatTime, parseTime, reservationTimeError } from '@/lib/schedule'
@@ -242,6 +243,7 @@ export function ReserveModal({
       note.trim() ? `Comentarios: ${note.trim()}` : '',
       'Quedo a la espera de su confirmación. ¡Gracias!',
     ].filter(Boolean)
+    trackEvent('reserva_enviada', { personas: String(people) })
     window.open(`https://wa.me/${SITE.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank')
     setError('')
     setTime(formatTime(minute))

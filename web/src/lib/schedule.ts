@@ -3,7 +3,7 @@
  */
 
 /** Franjas por día de la semana (0 = domingo), en minutos desde las 00:00. */
-const SCHEDULE: Record<number, [open: number, close: number][]> = {
+export const SCHEDULE: Record<number, [open: number, close: number][]> = {
   0: [[720, 1170]],
   1: [],
   2: [[540, 900], [1110, 1440]],

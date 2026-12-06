@@ -3,6 +3,8 @@
  * "Contenido pendiente"): cuando estén los reales, se cambian acá y en ningún otro lado.
  */
 
+import { CONTACT } from './contact'
+
 /**
  * Dirección de la app de Vitto Club (frontend/). Desplegadas, las dos comparten dominio (ver
  * vercel.json en la raíz): la landing en "/" y la app en el resto de las rutas, así que alcanza con la
@@ -13,16 +15,8 @@ const CLUB_URL = (
 ).replace(/\/$/, '')
 
 export const SITE = {
-  /** WhatsApp del restaurante (formato internacional, sin "+" ni espacios); el mismo que usa la app. */
-  whatsappNumber: '5493525432574',
-  /** Instagram del restaurante (el mismo que usa la app de Vitto Club). */
-  instagramUrl: 'https://www.instagram.com/lavitto.comidas',
-  /** Link directo para dejar una reseña en Google. */
-  reviewUrl: 'https://g.page/r/CZQXQBIrMWaEEBM/review',
-  /** Cómo llegar (link compartido de Google Maps). */
-  directionsUrl: 'https://share.google/rZ1LeVyxzQ2dv45V3',
-  mapSearchUrl:
-    'https://www.google.com/maps/search/?api=1&query=La+Vitto+Comidas+y+Caf%C3%A9+La+Granja+C%C3%B3rdoba',
+  /** WhatsApp, Instagram, reseña de Google y cómo llegar: en contact.ts. */
+  ...CONTACT,
   mapEmbedUrl:
     'https://maps.google.com/maps?q=La+Vitto+Comidas+y+Caf%C3%A9,+La+Granja,+C%C3%B3rdoba&z=15&output=embed',
   /** Cartas en Google Drive (sección La carta). Se abren en una pestaña nueva. */
@@ -39,7 +33,7 @@ export const SITE = {
   showFloatingClubButton: true,
   /** Video del inicio, en public/landing-media/videos/. Al reemplazarlo, subir el ?v= para que el navegador no muestre el anterior. */
   heroVideo: '/landing-media/videos/hero.mp4?v=2',
-  heroPoster: '/landing-media/videos/hero-poster.jpg?v=2',
+  heroPoster: '/landing-media/videos/hero-poster.webp?v=2',
   /** Video del Lomo completo (Lo que más se pide), en la misma carpeta. */
-  lomoVideo: { src: '/landing-media/videos/destacadoLomo.mp4', poster: '/landing-media/videos/destacadoLomo-poster.jpg' },
+  lomoVideo: { src: '/landing-media/videos/destacadoLomo.mp4', poster: '/landing-media/videos/destacadoLomo-poster.webp' },
 } as const
