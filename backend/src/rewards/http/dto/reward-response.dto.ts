@@ -23,7 +23,21 @@ export type RewardResponse = {
 // (§3.1) y este endpoint también lo usa el Cajero.
 export type AvailableRewardResponse = Omit<RewardResponse, 'confirmedCount'>;
 
+// GET /recompensas/publicas (landing, decisión de Denise): solo lo que se muestra a cualquiera, sin
+// datos internos (stock, canjes, estado).
+export type PublicRewardResponse = Pick<RewardResponse, 'id' | 'name' | 'description' | 'points' | 'photoUrl'>;
+
 export class RewardResponseDto {
+  static publicFromDomain(reward: Reward): PublicRewardResponse {
+    return {
+      id: reward.getId(),
+      name: reward.getName(),
+      description: reward.getDescription(),
+      points: reward.getPoints(),
+      photoUrl: reward.getPhotoUrl(),
+    };
+  }
+
   // `hoyArgentina` en YYYY-MM-DD, para daysToExpire
   static fromDomain(reward: Reward, confirmedCount: number, hoyArgentina: string): RewardResponse {
     return { ...RewardResponseDto.availableFromDomain(reward, hoyArgentina), confirmedCount };
