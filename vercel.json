@@ -3,5 +3,8 @@
   "installCommand": "npm ci --prefix web && npm ci --prefix frontend",
   "buildCommand": "npm run build --prefix web && npm run build --prefix frontend && node scripts/build-site.mjs",
   "outputDirectory": "dist-site",
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/app.html" }]
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://vitto-club.onrender.com/api/:path*" },
+    { "source": "/((?!api/).*)", "destination": "/app.html" }
+  ]
 }
