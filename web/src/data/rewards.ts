@@ -29,6 +29,15 @@ function isReward(value: unknown): value is Reward {
   )
 }
 
+/**
+ * Las fotos de Cloudinary se piden con f_auto,q_auto: Cloudinary manda WebP o AVIF según el navegador,
+ * con la misma calidad y menos peso. Solo cambia el link que usa la landing; la foto guardada no se toca.
+ */
+function optimizedPhoto(url: string | null): string | null {
+  if (!url || !url.includes('res.cloudinary.com') || url.includes('/upload/f_auto')) return url
+  return url.replace('/upload/', '/upload/f_auto,q_auto/')
+}
+
 /** Mientras carga, o si el backend no responde, la lista queda vacía y la landing no muestra recompensas. */
 export function useClubRewards(): Reward[] {
   const [rewards, setRewards] = useState<Reward[]>([])
@@ -37,7 +46,13 @@ export function useClubRewards(): Reward[] {
     const controller = new AbortController()
     fetch(`${API_URL}/recompensas/publicas`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : []))
-      .then((data: unknown) => setRewards(Array.isArray(data) ? data.filter(isReward) : []))
+      .then((data: unknown) =>
+        setRewards(
+          Array.isArray(data)
+            ? data.filter(isReward).map((r) => ({ ...r, photoUrl: optimizedPhoto(r.photoUrl) }))
+            : [],
+        ),
+      )
       .catch(() => {
         // Sin backend no se inventa nada: la lista queda vacía
       })

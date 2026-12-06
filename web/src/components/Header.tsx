@@ -1,5 +1,5 @@
-import logoCream from '@/assets/logo-crema.png'
-import logoTerra from '@/assets/logo-terracota.png'
+import logoCream from '@/assets/logo-crema.webp'
+import logoTerra from '@/assets/logo-terracota.webp'
 import { SITE } from '@/config/site'
 import { MOBILE_NAV, NAV_LINKS } from '@/data/content'
 import { thumb } from '@/data/photos'

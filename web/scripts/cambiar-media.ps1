@@ -6,13 +6,14 @@
 
   -Nombre es el lugar que se reemplaza:
     Video:  hero (el de arriba de todo).
-    Fotos:  el nombre de la foto, sin .jpg, tal como está en web\public\landing-media\fotos\
+    Fotos:  el nombre de la foto, sin .webp, tal como está en web\public\landing-media\fotos\
             (por ejemplo lasagna, salon, eventoMesa). Para ver la lista: -Lista
 
   Qué hace:
     Videos: lo pasa a 1920 px, 30 cuadros, sin sonido y comprimido para la web (si viene en HDR,
             como los del celular, le corrige los colores) y saca la imagen que se ve mientras carga.
     Fotos:  la achica a 1600 px de lado largo y arma la miniatura cuadrada de 400 px.
+  Las fotos y la imagen del video se guardan en WebP (pesan menos que un JPG con la misma calidad).
   El archivo original no se toca. Necesita ffmpeg (ya está instalado en esta computadora).
 #>
 param(
@@ -29,7 +30,7 @@ $videos = Join-Path $media 'videos'
 if ($Lista) {
   Write-Host 'Video: hero'
   Write-Host 'Fotos:'
-  Get-ChildItem $fotos -Filter *.jpg | Where-Object { $_.Name -notlike '*-thumb.jpg' } |
+  Get-ChildItem $fotos -Filter *.webp | Where-Object { $_.Name -notlike '*-thumb.webp' } |
     ForEach-Object { Write-Host "  $($_.BaseName)" }
   exit 0
 }
@@ -60,16 +61,16 @@ if ($Nombre -eq 'hero') {
   }
   Write-Host "Convirtiendo el video$(if ($hdr) { ' (HDR)' })..."
   & $ffmpeg -v error -y -i $Archivo -an -vf $filtro -c:v libx264 -preset slow -crf 23 -movflags +faststart $salida
-  & $ffmpeg -v error -y -i $salida -frames:v 1 -q:v 4 (Join-Path $videos "$Nombre-poster.jpg")
+  & $ffmpeg -v error -y -i $salida -frames:v 1 -c:v libwebp -quality 82 -compression_level 6 (Join-Path $videos "$Nombre-poster.webp")
 } else {
-  $salida = Join-Path $fotos "$Nombre.jpg"
+  $salida = Join-Path $fotos "$Nombre.webp"
   if (-not (Test-Path $salida)) {
     Write-Host "No hay ninguna foto que se llame '$Nombre'. Para ver los nombres: .\cambiar-media.ps1 -Lista"
     exit 1
   }
   Write-Host 'Convirtiendo la foto...'
-  & $ffmpeg -v error -y -i $Archivo -vf "scale='if(gt(iw,ih),min(1600,iw),-2)':'if(gt(iw,ih),-2,min(1600,ih))'" -q:v 4 $salida
-  & $ffmpeg -v error -y -i $Archivo -vf 'scale=400:400:force_original_aspect_ratio=increase,crop=400:400' -q:v 5 (Join-Path $fotos "$Nombre-thumb.jpg")
+  & $ffmpeg -v error -y -i $Archivo -vf "scale='if(gt(iw,ih),min(1600,iw),-2)':'if(gt(iw,ih),-2,min(1600,ih))'" -c:v libwebp -quality 82 -compression_level 6 $salida
+  & $ffmpeg -v error -y -i $Archivo -vf 'scale=400:400:force_original_aspect_ratio=increase,crop=400:400' -c:v libwebp -quality 75 -compression_level 6 (Join-Path $fotos "$Nombre-thumb.webp")
 }
 
 if ($LASTEXITCODE -ne 0) { Write-Host 'ffmpeg falló; no se cambió nada más.'; exit 1 }

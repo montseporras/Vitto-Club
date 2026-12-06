@@ -119,14 +119,16 @@ const BASE = `${import.meta.env.BASE_URL}landing-media/fotos/`
 const VERSION: Partial<Record<PhotoKey, number>> = {
   meriendaBuffet: 2,
   cartaTablas: 2,
+  // Se volvió a cargar sin el nombre difuminado (Denise: hay autorización para mostrarlo)
+  comunidad11: 2,
 }
 
 const version = (key: PhotoKey) => (VERSION[key] ? `?v=${VERSION[key]}` : '')
 
-export const photo = (key: PhotoKey): Photo => ({ src: `${BASE}${key}.jpg${version(key)}` })
+export const photo = (key: PhotoKey): Photo => ({ src: `${BASE}${key}.webp${version(key)}` })
 
 /** Miniatura cuadrada (400 px) de una foto. */
-export const thumb = (key: PhotoKey) => `${BASE}${key}-thumb.jpg${version(key)}`
+export const thumb = (key: PhotoKey) => `${BASE}${key}-thumb.webp${version(key)}`
 
 /** Versión grande, para el lightbox: es la misma (1600 px). */
 export const large = (src: string) => src

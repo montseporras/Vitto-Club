@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import logoCream from '@/assets/logo-crema.png'
+import logoCream from '@/assets/logo-crema.webp'
 import { SITE } from '@/config/site'
 import { PAYMENT_METHODS } from '@/data/content'
 import { EASE } from '@/lib/animations'

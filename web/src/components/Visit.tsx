@@ -1,4 +1,4 @@
-import logoCream from '@/assets/logo-crema.png'
+import logoCream from '@/assets/logo-crema.webp'
 import { SITE } from '@/config/site'
 import { HOURS_ROWS } from '@/data/content'
 import { photo } from '@/data/photos'
