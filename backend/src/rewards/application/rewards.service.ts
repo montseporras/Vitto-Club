@@ -11,6 +11,7 @@ import { estaDisponible } from '../domain/reward-availability.js';
 import { toArgentinaDateString } from '../../shared/time/argentina-date.js';
 import { Reward, type RewardStatus } from '../domain/reward.js';
 import { buildCatalog, type CatalogFilter } from '../domain/catalog.js';
+import { newestPublicRewards } from '../domain/public-rewards.js';
 import { toCatalogReward, type CatalogReward } from './catalog-reward.js';
 import { activationResult, canActivate, canDeactivate, canDelete, DEACTIVATED } from '../domain/reward-status-change.js';
 import { buildNewReward, NewRewardInput } from '../domain/new-reward.js';
@@ -306,6 +307,12 @@ export class RewardsService {
     const hoy = toArgentinaDateString(now);
     const active = await this.rewardRepository.findActive();
     return active.filter((reward) => estaDisponible(reward, hoy));
+  }
+
+  // LANDING (decisión de Denise): las últimas creadas entre las disponibles, para mostrarlas como
+  // ejemplo en la landing. Mismo filtro que findAvailable: nunca se muestra una que no se pueda canjear.
+  async findPublic(now: Date = new Date()): Promise<Reward[]> {
+    return newestPublicRewards(await this.findAvailable(now));
   }
 
   // US-40, §3.7.1 paso 3 y US-42, §3.9.1 paso 5: ¿se puede canjear/confirmar ahora? Lectura pura,

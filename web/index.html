@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Las marcas con doble guion bajo (dirección del sitio, título, descripción y texto para buscadores)
+      las completa vite.config.ts con src/config/seo.ts; la dirección del sitio, en .env.example. Ahí
+      también se suman los datos del restaurante para Google (JSON-LD).
+    -->
+    <title>__SEO_TITLE__</title>
+    <meta name="description" content="__SEO_DESCRIPTION__" />
+    <meta name="theme-color" content="#2B160B" />
+    <link rel="canonical" href="__SITE_URL__/" />
+    <!-- La imagen del inicio se pide antes, para que aparezca más rápido (debe ser igual a SITE.heroPoster) -->
+    <link rel="preload" as="image" href="/landing-media/videos/hero-poster.webp?v=2" fetchpriority="high" />
+    <!-- Vista previa al compartir el link (WhatsApp, Facebook, Instagram, Twitter/X) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="La Vitto Comidas y Café" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:title" content="__SEO_TITLE__" />
+    <meta property="og:description" content="__SEO_DESCRIPTION__" />
+    <meta property="og:image" content="__SITE_URL__/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Las mesas de afuera de La Vitto, en La Granja, Córdoba" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="__SEO_TITLE__" />
+    <meta name="twitter:description" content="__SEO_DESCRIPTION__" />
+    <meta name="twitter:image" content="__SITE_URL__/og-image.jpg" />
+    <meta name="twitter:image:alt" content="Las mesas de afuera de La Vitto, en La Granja, Córdoba" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Lo leen los buscadores que no ejecutan JavaScript (varios de IA); con JavaScript no se ve -->
+    <noscript>__NOSCRIPT__</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
